@@ -104,30 +104,53 @@ export interface HomeResponse {
 
 export type PlacementItemKind = "mcq" | "listen_pick" | "read_aloud"
 
-export interface PlacementItem {
-  id: string
-  kind: PlacementItemKind
-  prompt: string
-  text: string
-  options: string[]
-  correct: string
-  native?: string
-}
-
-export interface PlacementTier {
-  tier: number
-  items: PlacementItem[]
-}
+export type PlacementItem =
+  | {
+      id: string
+      tier: number
+      kind: "mcq"
+      prompt: string
+      options: string[]
+      correct: string
+      native?: string
+    }
+  | {
+      id: string
+      tier: number
+      kind: "listen_pick"
+      text: string
+      options: string[]
+      correct: string
+    }
+  | {
+      id: string
+      tier: number
+      kind: "read_aloud"
+      text: string
+      native?: string
+    }
 
 export interface PlacementInstructions {
-  en: string
-  native: string
+  mcq: string
+  listen_pick: string
+  read_aloud: string
+  free: {
+    en: string
+    native: string
+  }
 }
 
 export interface PlacementResponse {
-  tiers: PlacementTier[]
-  instructions: Record<PlacementItemKind, PlacementInstructions>
-  free: PlacementInstructions & { maxSeconds: number }
+  lang: string
+  ladder: {
+    passCount: number
+  }
+  total: number
+  instructions: PlacementInstructions
+  items: PlacementItem[]
+  free: {
+    maxSeconds: number
+  }
 }
 
 export interface PlacementAnswer {
@@ -143,6 +166,7 @@ export interface PlacementResultRequest {
 
 export interface PlacementResultResponse {
   level: Level
+  tiersPassed: number
   understanding: { passed: number; total: number }
   speaking: { passed: number; total: number; skipped: number }
 }

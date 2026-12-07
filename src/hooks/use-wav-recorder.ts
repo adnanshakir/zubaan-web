@@ -94,6 +94,7 @@ export function useWavRecorder({ onRecorded, onError }: UseWavRecorderOptions) {
   const timeoutRef = useRef<number | null>(null)
   const pendingRequestRef = useRef<Promise<MediaStream> | null>(null)
   const mountedRef = useRef(false)
+  const sessionRef = useRef(0)
   // Always call the latest callbacks without re-creating start/stop.
   const callbacksRef = useRef({ onRecorded, onError })
 
@@ -125,8 +126,22 @@ export function useWavRecorder({ onRecorded, onError }: UseWavRecorderOptions) {
     }
   }, [])
 
+  const cancel = useCallback(() => {
+    sessionRef.current += 1
+    pendingRequestRef.current = null
+    const recorder = recorderRef.current
+    if (recorder) {
+      recorder.onstop = null
+      if (recorder.state === "recording") recorder.stop()
+    }
+    recorderRef.current = null
+    releaseMic()
+    setStatus("idle")
+  }, [releaseMic])
+
   const start = useCallback(async () => {
     if (recorderRef.current || pendingRequestRef.current) return
+    const session = ++sessionRef.current
     try {
       const request = navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -134,7 +149,7 @@ export function useWavRecorder({ onRecorded, onError }: UseWavRecorderOptions) {
       pendingRequestRef.current = request
       const stream = await request
       pendingRequestRef.current = null
-      if (!mountedRef.current) {
+      if (!mountedRef.current || session !== sessionRef.current) {
         stream.getTracks().forEach((track) => track.stop())
         return
       }
@@ -171,8 +186,9 @@ export function useWavRecorder({ onRecorded, onError }: UseWavRecorderOptions) {
 
       recorderRef.current = recorder
       await sfx.playAndWait("mic-start")
-      if (!mountedRef.current) {
+      if (!mountedRef.current || session !== sessionRef.current) {
         recorderRef.current = null
+        releaseMic()
         return
       }
       recorder.start()
@@ -180,7 +196,7 @@ export function useWavRecorder({ onRecorded, onError }: UseWavRecorderOptions) {
       timeoutRef.current = window.setTimeout(stop, MAX_RECORD_SECONDS * 1000)
     } catch (error) {
       pendingRequestRef.current = null
-      if (!mountedRef.current) return
+      if (!mountedRef.current || session !== sessionRef.current) return
       recorderRef.current = null
       releaseMic()
       setStatus("idle")
@@ -191,6 +207,7 @@ export function useWavRecorder({ onRecorded, onError }: UseWavRecorderOptions) {
   // Leaving the screen mid-recording: stop quietly, no callbacks, mic released.
   useEffect(() => {
     return () => {
+      sessionRef.current += 1
       const recorder = recorderRef.current
       if (recorder) {
         recorder.onstop = null
@@ -201,5 +218,5 @@ export function useWavRecorder({ onRecorded, onError }: UseWavRecorderOptions) {
     }
   }, [releaseMic])
 
-  return { status, start, stop }
+  return { status, start, stop, cancel }
 }

@@ -1,5 +1,6 @@
 "use client"
 
+import type { ReactNode, RefObject } from "react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { CheckIcon, MicIcon, SquareIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
@@ -14,26 +15,23 @@ import { haptic } from "@/lib/haptics"
 import { notifyError } from "@/lib/notify"
 import { sfx } from "@/lib/sfx"
 import { isNonLatin } from "@/lib/text"
-import { nextPlacementStep, tierProgress } from "@/lib/placement-flow"
+import { filterServedAnswers, nextPlacementItem } from "@/lib/placement-flow"
 import { LEVEL_LABELS } from "@/lib/lesson-path"
 import { useApi } from "@/hooks/use-api"
 import { useWavRecorder } from "@/hooks/use-wav-recorder"
 import { ErrorCard } from "@/components/error-card"
+import { FlowShell } from "@/components/flow-shell"
 import { ReadAloud } from "@/components/placement/read-aloud"
+import { SkipPlacementDialog } from "@/components/placement/skip-dialog"
 import { ListenPickExercise } from "@/components/exercises/listen-pick-exercise"
 import { McqExercise } from "@/components/exercises/mcq-exercise"
 import { Button } from "@/components/ui/button"
+import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import { PillSelect } from "@/components/pill-select"
 
 type Phase = "intro" | "question" | "free" | "result"
 type Answer = PlacementAnswer
-
-const instructions = {
-  mcq: { en: "Choose the best answer.", native: "सबसे सही जवाब चुनें।" },
-  listen_pick: { en: "Listen and choose what you hear.", native: "सुनकर सही जवाब चुनें।" },
-  read_aloud: { en: "Read this sentence aloud.", native: "इस वाक्य को ज़ोर से पढ़ें।" },
-} as const
 
 const levelDescriptions: Record<Level, string> = {
   beginner: "We will start with simple everyday sentences and build your confidence step by step.",
@@ -49,6 +47,27 @@ const levelOptions = (Object.keys(LEVEL_LABELS) as Level[]).map((value) => ({
   label: LEVEL_LABELS[value],
 }))
 
+function SkipButton({
+  buttonRef,
+  onClick,
+}: {
+  buttonRef: RefObject<HTMLButtonElement | null>
+  onClick: () => void
+}) {
+  return (
+    <Button
+      ref={buttonRef}
+      type="button"
+      variant="ghost"
+      size="sm"
+      className="-mr-2.5 text-muted-foreground hover:text-foreground"
+      onClick={onClick}
+    >
+      Skip
+    </Button>
+  )
+}
+
 export default function PlacementClient() {
   const load = useCallback(() => api.placement(getNativeLanguage() ?? undefined), [])
   const { data, error, loading, reload } = useApi(load)
@@ -58,8 +77,9 @@ export default function PlacementClient() {
   const [result, setResult] = useState<PlacementResultResponse | null>(null)
   const [freeSample, setFreeSample] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
-  const [beginnerSubmitting, setBeginnerSubmitting] = useState(false)
   const [freeSeconds, setFreeSeconds] = useState(0)
+  const [skipOpen, setSkipOpen] = useState(false)
+  const skipButtonRef = useRef<HTMLButtonElement | null>(null)
   const router = useRouter()
 
   useEffect(() => {
@@ -69,100 +89,107 @@ export default function PlacementClient() {
     }
   }, [phase])
 
+  function confirmSkip() {
+    setSkipOpen(false)
+    setAnswers([])
+    setSelected(null)
+    setFreeSample(null)
+    setFreeSeconds(0)
+    router.push("/home")
+  }
+
   if (loading) {
     return (
-      <div className="mx-auto flex min-h-dvh max-w-md flex-col gap-5 px-5 py-8">
-        <Skeleton className="h-8 w-3/4" />
-        <Skeleton className="h-24 rounded-2xl" />
-        <Skeleton className="h-10 w-full" />
-      </div>
+      <FlowShell
+        top={<div className="min-h-9 w-full" />}
+        bottom={<Skeleton className="h-[52px] w-full rounded-full" />}
+      >
+        <div className="flex w-full flex-col gap-5">
+          <Skeleton className="h-8 w-3/4" />
+          <Skeleton className="h-24 w-full rounded-2xl" />
+          <Skeleton className="h-14 w-full rounded-2xl" />
+          <Skeleton className="h-14 w-full rounded-2xl" />
+        </div>
+      </FlowShell>
     )
   }
 
   if (error) {
     return (
-      <div className="mx-auto flex min-h-dvh max-w-md items-center px-5">
-        <ErrorCard error={error} onRetry={reload} />
-      </div>
+      <FlowShell top={<div className="min-h-9 w-full" />}>
+        <div className="my-auto w-full">
+          <ErrorCard error={error} onRetry={reload} />
+        </div>
+      </FlowShell>
     )
   }
 
   if (!data) return null
 
+  const skipButton = <SkipButton buttonRef={skipButtonRef} onClick={() => setSkipOpen(true)} />
+
+  let screen: ReactNode = null
+
   if (phase === "intro") {
-    return (
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 py-8">
-        <div className="mt-12 flex flex-col gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">
+    screen = (
+      <FlowShell
+        top={<div className="flex min-h-9 w-full items-center justify-end">{skipButton}</div>}
+        bottom={
+          <Button
+            variant="indigo"
+            className="h-[52px] w-full text-base"
+            onClick={() => setPhase(data.items.length > 0 ? "question" : "free")}
+          >
+            Start
+          </Button>
+        }
+      >
+        <div className="mt-6 flex w-full flex-col gap-3">
+          <h1 className="w-full text-2xl/snug font-semibold tracking-tight">
             Let&apos;s find your starting point
           </h1>
-          <p className="text-sm/6 text-muted-foreground">
+          <p className="w-full text-[15px]/6 text-muted-foreground">
             About 3 minutes. Answer what you can. This only decides which lessons we show you first.
           </p>
-          <p className="text-sm text-muted-foreground" lang="hi">
+          <p className="w-full text-[15px]/6 text-muted-foreground" lang="hi">
             यह सिर्फ़ तय करता है कि आपको पहले कौन से पाठ दिखें।
           </p>
         </div>
-        <div className="mt-auto flex flex-col gap-3 pt-12">
-          <Button variant="indigo" className="w-full" onClick={() => setPhase("question")}>
-            Start
-          </Button>
-          <Button
-            variant="outline"
-            className="w-full"
-            loading={beginnerSubmitting}
-            disabled={beginnerSubmitting}
-            onClick={() => {
-              setBeginnerSubmitting(true)
-              void api
-                .setPlacementLevel("beginner", "beginner")
-                .then(() => router.push("/home"))
-                .catch((requestError) => {
-                  notifyError(describeError(requestError))
-                  setBeginnerSubmitting(false)
-                })
-            }}
-          >
-            I am a complete beginner
-          </Button>
-          <Button variant="ghost" onClick={() => router.push("/home")}>
-            Skip for now
-          </Button>
-        </div>
-      </main>
+      </FlowShell>
     )
-  }
-
-  if (phase === "question") {
-    return (
+  } else if (phase === "question") {
+    screen = (
       <QuestionPhase
         data={data}
         answers={answers}
         selected={selected}
+        skipOpen={skipOpen}
+        skipButton={skipButton}
         onSelected={setSelected}
         onNext={(answer) => {
           const nextAnswers = [...answers, answer]
           setAnswers(nextAnswers)
           setSelected(null)
-          if (nextPlacementStep(data.tiers, nextAnswers).done) setPhase("free")
+          if (!nextPlacementItem(data.items, nextAnswers)) setPhase("free")
         }}
       />
     )
-  }
-
-  if (phase === "free") {
-    return (
+  } else if (phase === "free") {
+    const servedAnswers = filterServedAnswers(data.items, answers)
+    screen = (
       <FreePhase
         data={data}
         sample={freeSample}
         seconds={freeSeconds}
+        skipOpen={skipOpen}
+        skipButton={skipButton}
         onSample={setFreeSample}
         onSeconds={setFreeSeconds}
         onFinish={async () => {
           setSubmitting(true)
           try {
             const response = await api.submitPlacement({
-              answers,
+              answers: servedAnswers,
               ...(freeSample ? { sample: freeSample } : {}),
             })
             setResult(response)
@@ -173,120 +200,158 @@ export default function PlacementClient() {
             setSubmitting(false)
           }
         }}
-        onSkip={() => {
-          void api
-            .submitPlacement({ answers })
-            .then((response) => {
-              setResult(response)
-              setPhase("result")
-            })
-            .catch((submissionError) => notifyError(describeError(submissionError)))
+        onSkipStep={async () => {
+          setSubmitting(true)
+          try {
+            const response = await api.submitPlacement({ answers: servedAnswers })
+            setResult(response)
+            setPhase("result")
+          } catch (submissionError) {
+            notifyError(describeError(submissionError))
+          } finally {
+            setSubmitting(false)
+          }
         }}
         submitting={submitting}
       />
     )
+  } else if (result) {
+    screen = <ResultPhase result={result} />
   }
 
-  if (!result) return null
-  return <ResultPhase result={result} />
+  return (
+    <>
+      {screen}
+      <SkipPlacementDialog
+        open={skipOpen}
+        onOpenChange={setSkipOpen}
+        onConfirmSkip={confirmSkip}
+        returnFocusRef={skipButtonRef}
+      />
+    </>
+  )
 }
 
 function QuestionPhase({
   data,
   answers,
   selected,
+  skipOpen,
+  skipButton,
   onSelected,
   onNext,
 }: {
   data: PlacementResponse
   answers: Answer[]
   selected: string | null
+  skipOpen: boolean
+  skipButton: ReactNode
   onSelected: (value: string | null) => void
   onNext: (answer: Answer) => void
 }) {
-  const step = nextPlacementStep(data.tiers, answers)
-  if (step.done) return null
-  const item = step.item
-  const instruction = data.instructions[item.kind] ?? instructions[item.kind]
+  const step = nextPlacementItem(data.items, answers)
+  if (!step) return null
+
+  const { item, index } = step
+  const total = data.total || step.total
+  const questionNumber = Math.min(index + 1, total)
+  const progressValue = total > 0 ? (questionNumber / total) * 100 : 0
+
   const choiceSelected = (value: string) => {
     haptic.select()
     onSelected(value)
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 py-8">
-      <div className="flex gap-1.5" aria-label="Placement progress">
-        {tierProgress(data.tiers, answers).map((progress) => (
-          <span
-            key={progress.tier}
-            className={`h-1 flex-1 rounded-full ${
-              progress.state === "done"
-                ? "bg-indigo-500"
-                : progress.state === "current"
-                  ? "bg-indigo-500/40"
-                  : "bg-muted"
-            }`}
-          />
-        ))}
-      </div>
-      <p className="mt-4 text-xs text-muted-foreground">Question {answers.length + 1}</p>
-      <div className="mt-8 flex flex-col gap-6">
-        <div>
-          <p className="text-base font-medium">{instruction.en}</p>
-          <p className="mt-1 text-sm text-muted-foreground" lang="hi">
-            {instruction.native}
-          </p>
+    <FlowShell
+      top={
+        <div className="flex w-full flex-col gap-3">
+          <Progress value={progressValue} aria-label="Placement progress" className="w-full" />
+          <div className="flex min-h-9 w-full items-center justify-between gap-3">
+            <p className="text-xs font-medium text-muted-foreground">
+              Question {questionNumber} of {total}
+            </p>
+            {skipButton}
+          </div>
         </div>
+      }
+      bottom={
+        item.kind === "read_aloud" ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-[52px] w-full text-base"
+            onClick={() => onNext({ itemId: item.id, passed: false, skipped: true })}
+          >
+            Skip this one
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="indigo"
+            className="h-[52px] w-full text-base"
+            disabled={selected === null}
+            onClick={() => onNext({ itemId: item.id, passed: selected === item.correct })}
+          >
+            Next
+          </Button>
+        )
+      }
+    >
+      <div className="flex w-full flex-col gap-6">
         {item.kind === "mcq" ? (
-          <McqExercise
-            key={item.id}
-            exercise={{
-              id: item.id,
-              type: "mcq",
-              prompt: item.prompt,
-              promptHi: item.native,
-              options: item.options,
-              correct: item.correct,
-              explanation: "",
-            }}
-            value={selected}
-            onChange={choiceSelected}
-          />
+          <>
+            <p className="w-full text-sm text-muted-foreground">{data.instructions.mcq}</p>
+            <McqExercise
+              key={item.id}
+              variant="placement"
+              lang={data.lang}
+              disabled={skipOpen}
+              exercise={{
+                id: item.id,
+                type: "mcq",
+                prompt: item.prompt,
+                promptHi: item.tier !== 4 ? item.native : undefined,
+                options: item.options,
+                correct: item.correct,
+                explanation: "",
+              }}
+              value={selected}
+              onChange={choiceSelected}
+            />
+          </>
         ) : item.kind === "listen_pick" ? (
           <ListenPickExercise
             key={item.id}
+            variant="placement"
+            paused={skipOpen}
+            disabled={skipOpen}
             exercise={{
               id: item.id,
               type: "listen_pick",
-              prompt: item.prompt,
+              prompt: data.instructions.listen_pick,
               text: item.text,
               options: item.options,
               correct: item.correct,
               explanation: "",
             }}
-            native={item.native}
             value={selected}
             onChange={choiceSelected}
           />
         ) : (
-          <ReadAloud
-            key={item.id}
-            item={item}
-            onResult={(result) => onNext({ itemId: item.id, ...result })}
-          />
+          <>
+            <p className="w-full text-sm text-muted-foreground">{data.instructions.read_aloud}</p>
+            <ReadAloud
+              key={item.id}
+              item={item}
+              lang={data.lang}
+              paused={skipOpen}
+              onResult={(result) => onNext({ itemId: item.id, ...result })}
+            />
+          </>
         )}
       </div>
-      {item.kind !== "read_aloud" ? (
-        <Button
-          variant="indigo"
-          className="mt-auto w-full"
-          disabled={selected === null}
-          onClick={() => onNext({ itemId: item.id, passed: selected === item.correct })}
-        >
-          Next
-        </Button>
-      ) : null}
-    </main>
+    </FlowShell>
   )
 }
 
@@ -294,19 +359,23 @@ function FreePhase({
   data,
   sample,
   seconds,
+  skipOpen,
+  skipButton,
   onSample,
   onSeconds,
   onFinish,
-  onSkip,
+  onSkipStep,
   submitting,
 }: {
   data: PlacementResponse
   sample: string | null
   seconds: number
+  skipOpen: boolean
+  skipButton: ReactNode
   onSample: (sample: string | null) => void
   onSeconds: (seconds: number) => void
   onFinish: () => void
-  onSkip: () => void
+  onSkipStep: () => void
   submitting: boolean
 }) {
   const startedAt = useRef<number | null>(null)
@@ -330,7 +399,11 @@ function FreePhase({
     onError: notifyError,
   })
 
-  const { status, start, stop } = recorder
+  const { status, start, stop, cancel } = recorder
+
+  useEffect(() => {
+    if (skipOpen) cancel()
+  }, [skipOpen, cancel])
 
   useEffect(() => {
     if (status !== "recording") return
@@ -356,17 +429,55 @@ function FreePhase({
   }
 
   const recording = status === "recording"
+  const freeNative = data.instructions.free.native
+
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 py-8">
-      <div className="mt-12 flex flex-col gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">One last thing</h1>
-        <p className="text-sm/6 text-muted-foreground">{data.free.en}</p>
-        <p className="text-sm text-muted-foreground" lang="hi">
-          {data.free.native}
-        </p>
+    <FlowShell
+      top={
+        <div className="flex w-full flex-col gap-3">
+          <Progress value={100} aria-label="Placement progress" className="w-full" />
+          <div className="flex min-h-9 w-full items-center justify-between gap-3">
+            <p className="text-xs font-medium text-muted-foreground">Optional speaking sample</p>
+            {skipButton}
+          </div>
+        </div>
+      }
+      bottom={
+        <>
+          <Button
+            type="button"
+            variant="indigo"
+            className="h-[52px] w-full text-base"
+            disabled={!sample || submitting || recording || transcribing}
+            loading={submitting}
+            onClick={onFinish}
+          >
+            Finish
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-11 w-full"
+            disabled={submitting}
+            onClick={onSkipStep}
+          >
+            Skip this step
+          </Button>
+        </>
+      }
+    >
+      <div className="flex w-full flex-col gap-3">
+        <h1 className="w-full text-2xl/snug font-semibold tracking-tight">One last thing</h1>
+        <p className="w-full text-[15px]/6 text-muted-foreground">{data.instructions.free.en}</p>
+        {freeNative ? (
+          <p className="w-full text-[15px]/6 text-muted-foreground" lang={data.lang}>
+            {freeNative}
+          </p>
+        ) : null}
       </div>
-      <div className="mt-12 flex flex-col items-center gap-4">
+      <div className="my-auto flex w-full flex-col items-center gap-4 py-8">
         <Button
+          type="button"
           variant={recording ? "indigo" : "outline"}
           size="icon-lg"
           aria-label={recording ? "Stop recording" : "Record a sample"}
@@ -383,21 +494,7 @@ function FreePhase({
           </span>
         ) : null}
       </div>
-      <div className="mt-auto flex flex-col gap-3 pt-12">
-        <Button
-          variant="indigo"
-          className="w-full"
-          disabled={!sample || submitting || recording || transcribing}
-          loading={submitting}
-          onClick={onFinish}
-        >
-          Finish
-        </Button>
-        <Button variant="ghost" disabled={submitting} onClick={onSkip}>
-          Skip
-        </Button>
-      </div>
-    </main>
+    </FlowShell>
   )
 }
 
@@ -409,6 +506,7 @@ function ResultPhase({ result }: { result: PlacementResultResponse }) {
   const understandingTotal = result.understanding.total
   const showsUnderstandingStrength =
     speakingTotal > 0 &&
+    understandingTotal > 0 &&
     result.speaking.passed / speakingTotal + 0.34 < result.understanding.passed / understandingTotal
 
   async function changeLevel(next: Level) {
@@ -426,42 +524,47 @@ function ResultPhase({ result }: { result: PlacementResultResponse }) {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 py-8">
-      <div className="mt-12 flex flex-col gap-4">
-        <p className="text-sm text-muted-foreground">Your starting point</p>
-        <h1 className="text-3xl font-semibold">{LEVEL_LABELS[level]}</h1>
-        <p className="text-sm/6 text-muted-foreground">{levelDescriptions[level]}</p>
+    <FlowShell
+      top={<div className="min-h-9 w-full" />}
+      bottom={
+        <Button
+          type="button"
+          variant="indigo"
+          className="h-[52px] w-full text-base"
+          disabled={changing}
+          onClick={() => router.push("/home")}
+        >
+          Start learning
+        </Button>
+      }
+    >
+      <div className="flex w-full flex-col gap-4">
+        <p className="w-full text-sm text-muted-foreground">Your starting point</p>
+        <h1 className="w-full text-3xl font-semibold tracking-tight">{LEVEL_LABELS[level]}</h1>
+        <p className="w-full text-[15px]/6 text-muted-foreground">{levelDescriptions[level]}</p>
         {showsUnderstandingStrength ? (
-          <p className="text-sm/6 text-muted-foreground">
+          <p className="w-full text-[15px]/6 text-muted-foreground">
             You understand more than you speak. We will give extra practice to speaking.
           </p>
         ) : result.speaking.skipped > 0 ? (
-          <p className="text-sm/6 text-muted-foreground">
+          <p className="w-full text-[15px]/6 text-muted-foreground">
             You skipped some speaking questions, so this level may be lower than your real level.
             You can change it below.
           </p>
         ) : null}
       </div>
-      <div className="mt-8 flex flex-col gap-3">
-        <p className="text-sm font-medium">Change level</p>
+      <div className="mt-8 flex w-full flex-col gap-3">
+        <p className="w-full text-sm font-medium">Change level</p>
         <PillSelect
           label="Starting level"
           options={levelOptions}
           value={level}
           onChange={changeLevel}
         />
-        <p className="text-xs text-muted-foreground">
+        <p className="w-full text-xs text-muted-foreground">
           Pick a lower level if this felt too hard, or a higher one if it felt too easy.
         </p>
       </div>
-      <Button
-        variant="indigo"
-        className="mt-auto w-full"
-        disabled={changing}
-        onClick={() => router.push("/home")}
-      >
-        Start learning
-      </Button>
-    </main>
+    </FlowShell>
   )
 }

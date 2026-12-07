@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { CheckIcon, MicIcon, SquareIcon } from "lucide-react"
 import { api, describeError } from "@/lib/api/client"
 import { haptic } from "@/lib/haptics"
@@ -11,16 +11,32 @@ import { useWavRecorder } from "@/hooks/use-wav-recorder"
 import { Button } from "@/components/ui/button"
 import type { PlacementItem } from "@/lib/api/types"
 
+type ReadAloudItem = Extract<PlacementItem, { kind: "read_aloud" }>
+
 interface ReadAloudProps {
-  item: PlacementItem
+  item: ReadAloudItem
+  lang?: string
+  paused?: boolean
   onResult: (result: { passed: boolean; skipped?: boolean }) => void
 }
 
-export function ReadAloud({ item, onResult }: ReadAloudProps) {
+export function ReadAloud({ item, lang = "hi", paused = false, onResult }: ReadAloudProps) {
   const [recorded, setRecorded] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
   async function check(wav: Blob) {
+    setChecking(true)
     try {
       const result = await api.stt(wav, { language: "en-IN" })
+      if (!mountedRef.current) return
       if (isNonLatin(result.text)) {
         notifyError("We couldn't read that as English. Try again, a little slower.")
         return
@@ -28,7 +44,9 @@ export function ReadAloud({ item, onResult }: ReadAloudProps) {
       setRecorded(true)
       onResult({ passed: matchSpeech(item.text, result.text).verdict !== "missed" })
     } catch (error) {
-      notifyError(describeError(error))
+      if (mountedRef.current) notifyError(describeError(error))
+    } finally {
+      if (mountedRef.current) setChecking(false)
     }
   }
 
@@ -38,6 +56,11 @@ export function ReadAloud({ item, onResult }: ReadAloudProps) {
     },
     onError: notifyError,
   })
+
+  const { cancel } = recorder
+  useEffect(() => {
+    if (paused) cancel()
+  }, [paused, cancel])
 
   function toggleRecording() {
     if (recorder.status === "recording") {
@@ -51,18 +74,23 @@ export function ReadAloud({ item, onResult }: ReadAloudProps) {
   }
 
   const recording = recorder.status === "recording"
-  const busy = recorder.status === "encoding"
+  const busy = recorder.status === "encoding" || checking
+  const showNative = Boolean(item.native) && item.tier !== 4
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <p className="text-xl font-semibold">{item.text}</p>
-        {item.native ? <p className="mt-2 text-sm text-muted-foreground">{item.native}</p> : null}
+    <div className="flex w-full flex-col gap-6">
+      <div className="w-full">
+        <h2 className="w-full text-2xl/snug font-semibold tracking-tight">{item.text}</h2>
+        {showNative ? (
+          <p className="mt-2 w-full text-[15px]/6 text-muted-foreground" lang={lang}>
+            {item.native}
+          </p>
+        ) : null}
       </div>
-      <div className="flex items-center gap-3">
+      <div className="flex w-full items-center gap-3">
         <Button
           variant={recording ? "indigo" : "outline"}
-          size="icon"
+          size="icon-lg"
           aria-label={recording ? "Stop recording" : "Record this sentence"}
           loading={busy}
           onClick={toggleRecording}
@@ -76,14 +104,6 @@ export function ReadAloud({ item, onResult }: ReadAloudProps) {
           </span>
         ) : null}
       </div>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="self-start"
-        onClick={() => onResult({ passed: false, skipped: true })}
-      >
-        Skip this one
-      </Button>
     </div>
   )
 }

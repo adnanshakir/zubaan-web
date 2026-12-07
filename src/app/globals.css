@@ -154,6 +154,7 @@
   --dur-fast: 120ms;
   --dur-base: 200ms;
   --dur-slow: 300ms;
+  --flow-width: 28rem;
 }
 
 @keyframes pulse-ring {

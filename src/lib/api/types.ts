@@ -206,6 +206,53 @@ export interface LessonDetail extends LessonListItem {
   chat: Chat
 }
 
+export type ChapterLessonRole = "meet" | "build" | "speak" | "challenge"
+
+export interface ChapterListItem {
+  slug: string
+  title: string
+  canDo: string
+  level: Level
+  order: number
+  lessons: Array<{
+    order: number
+    role: ChapterLessonRole
+    title: string
+    length: number
+  }>
+}
+
+export interface ChapterLessonMeta {
+  chapterSlug: string
+  order: number
+  role: ChapterLessonRole
+  title: string
+  showHints: boolean
+  requested: unknown
+  picked: unknown
+  warnings: string[]
+  picks: Array<{
+    exerciseSlug: string
+    type: Exercise["type"]
+    difficulty: number
+    itemSlugs: string[]
+  }>
+}
+
+export interface ChapterExerciseLesson {
+  lang: string
+  sentences: Sentence[]
+  stages: Stage[]
+  meta: ChapterLessonMeta & { role: "meet" | "build" | "speak" }
+}
+
+export interface ChapterChallengeLesson {
+  lessonId: string
+  meta: ChapterLessonMeta & { role: "challenge" }
+}
+
+export type ChapterLesson = ChapterExerciseLesson | ChapterChallengeLesson
+
 export interface LessonProgressResponse {
   lessonId: string
   bestScore: number

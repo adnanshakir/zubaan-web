@@ -1,6 +1,6 @@
 import type { LessonDetail } from "@/lib/api/types"
 
-export function sentenceById(lesson: LessonDetail, id: string) {
+export function sentenceById(lesson: Pick<LessonDetail, "sentences">, id: string) {
   return lesson.sentences.find((sentence) => sentence.id === id)
 }
 

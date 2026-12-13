@@ -4,7 +4,12 @@ import Link from "next/link"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { CheckIcon, FlameIcon, XIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
-import type { AttemptResultRequest, Exercise, LessonDetail } from "@/lib/api/types"
+import type {
+  AttemptResultRequest,
+  ChapterExerciseLesson,
+  Exercise,
+  LessonDetail,
+} from "@/lib/api/types"
 import { api, describeError } from "@/lib/api/client"
 import { haptic } from "@/lib/haptics"
 import { sfx } from "@/lib/sfx"
@@ -65,7 +70,25 @@ export default function LessonPlayClient({ id }: { id: string }) {
   return lesson ? <LessonPlayer id={id} lesson={lesson} /> : null
 }
 
-function LessonPlayer({ id, lesson }: { id: string; lesson: LessonDetail }) {
+type PlayerProps =
+  | { id: string; lesson: LessonDetail; chapter?: never; onReplay?: never }
+  | { id?: never; lesson: ChapterExerciseLesson; chapter: true; onReplay: () => void }
+
+export function ChapterPlayer({
+  lesson,
+  onReplay,
+}: {
+  lesson: ChapterExerciseLesson
+  onReplay: () => void
+}) {
+  return <LessonPlayer lesson={lesson} chapter onReplay={onReplay} />
+}
+
+function LessonPlayer(props: PlayerProps) {
+  const { lesson } = props
+  const isChapter = props.chapter === true
+  const chapterMeta = isChapter ? props.lesson.meta : null
+  const id = props.id ?? ""
   const router = useRouter()
   const [phase, setPhase] = useState<Phase>("intro")
   const [stageIndex, setStageIndex] = useState(0)
@@ -78,6 +101,7 @@ function LessonPlayer({ id, lesson }: { id: string; lesson: LessonDetail }) {
   const [lastCorrect, setLastCorrect] = useState<boolean | null>(null)
   const [lastLabel, setLastLabel] = useState<string | undefined>()
   const [results, setResults] = useState<Record<string, boolean>>({})
+  const [showHindiHint, setShowHindiHint] = useState(() => chapterMeta?.showHints ?? true)
   const [leaving, setLeaving] = useState(false)
   const [starting, setStarting] = useState(false)
   const [streak, setStreak] = useState(0)
@@ -92,10 +116,13 @@ function LessonPlayer({ id, lesson }: { id: string; lesson: LessonDetail }) {
   const attemptSync = useRef<ReturnType<typeof createAttemptSync> | null>(null)
 
   useEffect(() => {
-    if (lesson.progress.status === "locked") router.replace(`/lessons/${id}`)
-  }, [id, lesson.progress.status, router])
+    if (!isChapter && "progress" in lesson && lesson.progress.status === "locked") {
+      router.replace(`/lessons/${id}`)
+    }
+  }, [id, isChapter, lesson, router])
 
   useEffect(() => {
+    if (isChapter) return
     let active = true
     const creation = api.startAttempt(id).then((result) => {
       if (active) {
@@ -115,17 +142,26 @@ function LessonPlayer({ id, lesson }: { id: string; lesson: LessonDetail }) {
     return () => {
       active = false
     }
-  }, [id])
+  }, [id, isChapter])
 
   const stage = lesson.stages[stageIndex]
   const item = plan.queue[0]
   const current = item?.exercise
+  const currentExerciseIndex = current
+    ? lesson.stages.flatMap((currentStage) => currentStage.exercises).indexOf(current)
+    : -1
+  const currentPick = chapterMeta?.picks[currentExerciseIndex]
   const totalExercises = lesson.stages.reduce(
     (total, currentStage) => total + currentStage.exercises.length,
     0,
   )
   const attempted = Object.keys(results).length
   const progress = totalExercises === 0 ? 0 : (attempted / totalExercises) * 100
+  const missedExercises = isChapter
+    ? lesson.stages
+        .flatMap((currentStage) => currentStage.exercises)
+        .filter((exercise) => results[exercise.id] === false)
+    : []
   const stats = useMemo(() => {
     if (!stage) return { firstTry: 0, total: 0 }
     const stageIds = new Set(stage.exercises.map((exercise) => exercise.id))
@@ -169,7 +205,10 @@ function LessonPlayer({ id, lesson }: { id: string; lesson: LessonDetail }) {
   ) {
     if (checked || !item) return
     if (!item.retried) {
-      setResults((previous) => ({ ...previous, [item.exercise.id]: correct }))
+      setResults((previous) => ({
+        ...previous,
+        [item.exercise.id]: isChapter && skipFeedback ? false : correct,
+      }))
       const nextStreak = streakAfter(
         streak,
         skipFeedback ? "skipped" : correct ? "correct" : "wrong",
@@ -293,6 +332,7 @@ function LessonPlayer({ id, lesson }: { id: string; lesson: LessonDetail }) {
   }
 
   async function startConversation() {
+    if (isChapter) return
     setStarting(true)
     try {
       if (!pendingAttempt.current) {
@@ -351,12 +391,12 @@ function LessonPlayer({ id, lesson }: { id: string; lesson: LessonDetail }) {
 
   return (
     <div className="min-h-dvh bg-background">
-      <header className="relative mx-auto flex w-full max-w-md flex-col gap-3 px-5 pt-5">
+      <header className="relative mx-auto flex w-full max-w-[var(--flow-width)] flex-col gap-3 px-5 pt-5">
         <div className="flex items-center gap-3">
           <Button
             variant="ghost"
             size="icon"
-            aria-label="Leave lesson"
+            aria-label={isChapter ? "Leave chapter lesson" : "Leave lesson"}
             onClick={() => setLeaving((value) => !value)}
           >
             <XIcon />
@@ -387,15 +427,52 @@ function LessonPlayer({ id, lesson }: { id: string; lesson: LessonDetail }) {
         {leaving ? (
           <div className="flex animate-in items-center justify-between rounded-xl border border-border px-3 py-2 text-sm duration-200 fade-in-0 slide-in-from-top-1">
             <span>Leave this lesson?</span>
-            <Button variant="ghost" size="sm" onClick={() => router.push(`/lessons/${id}`)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => router.push(isChapter ? "/chapters" : `/lessons/${id}`)}
+            >
               Leave
             </Button>
           </div>
         ) : null}
         {stage ? <p className="text-xs text-muted-foreground">{stage.title}</p> : null}
+        {chapterMeta ? (
+          <div className="flex flex-col gap-2 rounded-lg border border-border/60 px-3 py-2 text-xs text-muted-foreground">
+            <div className="flex items-center justify-between gap-3">
+              <span>
+                Requested: {JSON.stringify(chapterMeta.requested)} · Picked:{" "}
+                {JSON.stringify(chapterMeta.picked)}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-pressed={showHindiHint}
+                onClick={() => setShowHindiHint((value) => !value)}
+              >
+                Hindi hints {showHindiHint ? "on" : "off"}
+              </Button>
+            </div>
+            {chapterMeta.warnings.length > 0 ? (
+              <span>Warnings: {chapterMeta.warnings.join("; ")}</span>
+            ) : null}
+            {phase === "exercise" && current ? (
+              <span>
+                {currentPick ? (
+                  <>
+                    Exercise: {currentPick.exerciseSlug} · Type: {currentPick.type} · Difficulty:{" "}
+                    {currentPick.difficulty} · Items: {currentPick.itemSlugs.join(", ")}
+                  </>
+                ) : (
+                  "Pick metadata unavailable"
+                )}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
       </header>
 
-      <main className="mx-auto flex w-full max-w-md flex-col px-5 pt-10 pb-32">
+      <main className="mx-auto flex w-full max-w-[var(--flow-width)] flex-col px-5 pt-10 pb-32">
         {phase === "intro" && stage ? (
           <Card className="flex animate-in flex-col gap-5 rounded-2xl p-5 shadow-none duration-200 fade-in-0 slide-in-from-bottom-1">
             <div>
@@ -419,6 +496,7 @@ function LessonPlayer({ id, lesson }: { id: string; lesson: LessonDetail }) {
               key={`${current.id}:0:${item.retried}`}
               exercise={current}
               lesson={lesson}
+              showHindiHint={showHindiHint}
               value={answer}
               checked={checked}
               onChange={selectAnswer}
@@ -458,7 +536,35 @@ function LessonPlayer({ id, lesson }: { id: string; lesson: LessonDetail }) {
           </div>
         ) : null}
 
-        {phase === "ready" ? (
+        {phase === "ready" && chapterMeta ? (
+          <div className="flex flex-col gap-5">
+            <h1 className="text-2xl font-semibold tracking-tight">{chapterMeta.title} complete</h1>
+            <p className="text-muted-foreground">
+              {Object.values(results).filter(Boolean).length} of {totalExercises} correct on the
+              first try
+            </p>
+            <div>
+              <h2 className="font-medium">Missed items</h2>
+              {missedExercises.length ? (
+                <ul className="mt-2 list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+                  {missedExercises.map((exercise) => (
+                    <li key={exercise.id}>{exerciseLabel(exercise, lesson)}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 text-sm text-muted-foreground">None</p>
+              )}
+            </div>
+            <Button variant="indigo" onClick={props.onReplay}>
+              Play again
+            </Button>
+            <Button variant="ghost" asChild>
+              <Link href="/chapters">Back to chapters</Link>
+            </Button>
+          </div>
+        ) : null}
+
+        {phase === "ready" && !isChapter && "chat" in lesson ? (
           <div className="flex animate-in flex-col gap-6 duration-200 fade-in-0 slide-in-from-bottom-1">
             <div>
               <h1 className="text-2xl font-semibold tracking-tight">Ready to chat?</h1>
@@ -498,7 +604,7 @@ function LessonPlayer({ id, lesson }: { id: string; lesson: LessonDetail }) {
       current.type !== "reply_speak" &&
       !checked ? (
         <div className="fixed inset-x-0 bottom-0 border-t border-border/60 bg-background px-5 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <div className="mx-auto max-w-md">
+          <div className="mx-auto max-w-[var(--flow-width)]">
             <Button
               variant="indigo"
               className="w-full"
@@ -520,7 +626,7 @@ function LessonPlayer({ id, lesson }: { id: string; lesson: LessonDetail }) {
               : "border-rose-400 bg-rose-400/10 text-rose-400",
           )}
         >
-          <div className="mx-auto flex max-w-md flex-col gap-3">
+          <div className="mx-auto flex max-w-[var(--flow-width)] flex-col gap-3">
             <div className="flex items-start gap-2">
               {lastCorrect ? (
                 <CheckIcon className="mt-0.5 size-5" />
@@ -560,6 +666,7 @@ function LessonPlayer({ id, lesson }: { id: string; lesson: LessonDetail }) {
 function ExerciseView({
   exercise,
   lesson,
+  showHindiHint,
   value,
   checked,
   onChange,
@@ -568,7 +675,8 @@ function ExerciseView({
   onEnter,
 }: {
   exercise: Exercise
-  lesson: LessonDetail
+  lesson: Pick<LessonDetail, "sentences">
+  showHindiHint: boolean
   value: Answer
   checked: boolean
   onChange: (value: string | string[]) => void
@@ -585,6 +693,7 @@ function ExerciseView({
           onChange={onChange}
           checked={checked}
           disabled={checked}
+          showHindiHint={showHindiHint}
         />
       )
     case "gap":
@@ -595,6 +704,7 @@ function ExerciseView({
           onChange={onChange}
           checked={checked}
           disabled={checked}
+          showHindiHint={showHindiHint}
         />
       )
     case "listen_pick":
@@ -617,6 +727,7 @@ function ExerciseView({
           onChange={onChange}
           checked={checked}
           disabled={checked}
+          showHindiHint={showHindiHint}
         />
       )
     case "speak": {
@@ -627,6 +738,7 @@ function ExerciseView({
           sentence={sentence}
           onResult={onResult}
           onSkip={onSkip}
+          showHindiHint={showHindiHint}
         />
       ) : null
     }
@@ -639,6 +751,7 @@ function ExerciseView({
           checked={checked}
           disabled={checked}
           onEnter={onEnter}
+          showHindiHint={showHindiHint}
         />
       )
     case "dictation":
@@ -652,7 +765,14 @@ function ExerciseView({
         />
       )
     case "reply_speak":
-      return <ReplySpeakExercise exercise={exercise} onResult={onResult} onSkip={onSkip} />
+      return (
+        <ReplySpeakExercise
+          exercise={exercise}
+          onResult={onResult}
+          onSkip={onSkip}
+          showHindiHint={showHindiHint}
+        />
+      )
   }
 }
 
@@ -666,4 +786,27 @@ function canCheck(exercise: Exercise | undefined, answer: Answer): boolean {
     return false
   }
   return Array.isArray(answer) ? answer.length > 0 : answer !== null && answer.length > 0
+}
+
+function exerciseLabel(exercise: Exercise, lesson: Pick<LessonDetail, "sentences">): string {
+  switch (exercise.type) {
+    case "mcq":
+    case "listen_pick":
+    case "match_pairs":
+      return exercise.prompt
+    case "gap":
+    case "type_gap":
+      return exercise.sentence
+    case "order_words":
+      return exercise.answer
+    case "dictation":
+      return exercise.text
+    case "reply_speak":
+      return exercise.ai
+    case "speak":
+      return (
+        sentenceById(lesson, exercise.sentenceId)?.text ??
+        `Speaking exercise ${exercise.sentenceId}`
+      )
+  }
 }

@@ -10,6 +10,7 @@ import { matchSpeech } from "@/lib/speech-match"
 import { useWavRecorder } from "@/hooks/use-wav-recorder"
 import { Button } from "@/components/ui/button"
 import type { PlacementItem } from "@/lib/api/types"
+import { MicLevelMeter } from "@/components/mic-level-meter"
 
 type ReadAloudItem = Extract<PlacementItem, { kind: "read_aloud" }>
 
@@ -93,10 +94,15 @@ export function ReadAloud({ item, lang = "hi", paused = false, onResult }: ReadA
           size="icon-lg"
           aria-label={recording ? "Stop recording" : "Record this sentence"}
           loading={busy}
+          disabled={recorder.status === "preparing"}
           onClick={toggleRecording}
         >
           {recording ? <SquareIcon /> : <MicIcon />}
         </Button>
+        {recorder.status === "preparing" ? (
+          <span className="text-sm text-muted-foreground">Getting ready...</span>
+        ) : null}
+        {recording ? <MicLevelMeter level={recorder.level} /> : null}
         {recorded ? (
           <span className="flex items-center gap-2 text-sm text-muted-foreground">
             <CheckIcon className="text-muted-foreground" />

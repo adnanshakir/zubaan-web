@@ -16,11 +16,13 @@ import { Card } from "@/components/ui/card"
 import { ColoredSentence } from "@/components/colored-sentence"
 import { SpeechLegend } from "@/components/speech-legend"
 import { VerdictBadge } from "@/components/verdict-badge"
+import { MicLevelMeter } from "@/components/mic-level-meter"
 
 interface ReplySpeakExerciseProps {
   exercise: ReplySpeakExercise
   onResult: (correct: boolean, label?: string, verdict?: Verdict) => void
   onSkip?: () => void
+  showHindiHint?: boolean
 }
 
 interface SpeechResult {
@@ -28,7 +30,12 @@ interface SpeechResult {
   heard: string
 }
 
-export function ReplySpeakExercise({ exercise, onResult, onSkip }: ReplySpeakExerciseProps) {
+export function ReplySpeakExercise({
+  exercise,
+  onResult,
+  onSkip,
+  showHindiHint = true,
+}: ReplySpeakExerciseProps) {
   const player = usePhrasePlayer()
   const playedOnce = useRef(false)
   const checkToken = useRef(0)
@@ -114,7 +121,8 @@ export function ReplySpeakExercise({ exercise, onResult, onSkip }: ReplySpeakExe
   }
 
   const recording = recorder.status === "recording"
-  const unavailable = recording || recorder.status === "encoding" || busy
+  const unavailable =
+    recording || recorder.status === "encoding" || recorder.status === "preparing" || busy
 
   return (
     <div className="flex flex-col gap-5" data-exercise-id={exercise.id}>
@@ -139,9 +147,11 @@ export function ReplySpeakExercise({ exercise, onResult, onSkip }: ReplySpeakExe
       {/* Hint card */}
       <Card className="rounded-2xl p-4 shadow-none">
         <p className="text-sm text-muted-foreground">{exercise.hint.en}</p>
-        <p className="mt-1 text-sm text-muted-foreground" lang="hi">
-          {exercise.hint.hi}
-        </p>
+        {showHindiHint ? (
+          <p className="mt-1 text-sm text-muted-foreground" lang="hi">
+            {exercise.hint.hi}
+          </p>
+        ) : null}
         {!showReply ? (
           <Button variant="ghost" size="sm" className="mt-2" onClick={() => setShowReply(true)}>
             <EyeIcon className="mr-1.5 size-4" />
@@ -175,7 +185,10 @@ export function ReplySpeakExercise({ exercise, onResult, onSkip }: ReplySpeakExe
           >
             {recording ? <SquareIcon /> : <MicIcon />}
           </Button>
-          <span className="text-sm text-muted-foreground">Say your reply</span>
+          {recording ? <MicLevelMeter level={recorder.level} /> : null}
+          <span className="text-sm text-muted-foreground">
+            {recorder.status === "preparing" ? "Getting ready..." : "Say your reply"}
+          </span>
         </div>
       )}
 

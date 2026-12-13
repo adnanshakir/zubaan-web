@@ -26,6 +26,7 @@ import type {
 import { turnSentence } from "@/lib/lesson-helpers"
 import { useAudioPlayer } from "@/hooks/use-audio-player"
 import { useWavRecorder } from "@/hooks/use-wav-recorder"
+import { MicLevelMeter } from "@/components/mic-level-meter"
 import { HintPanel } from "@/components/hint-panel"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -374,7 +375,11 @@ export default function ConversationView({ conversation, lesson }: ConversationV
                 className="size-16"
                 aria-label={recorder.status === "recording" ? "Stop recording" : "Start recording"}
                 loading={recorder.status === "encoding"}
-                disabled={phase !== "idle" || recorder.status === "encoding"}
+                disabled={
+                  phase !== "idle" ||
+                  recorder.status === "encoding" ||
+                  recorder.status === "preparing"
+                }
                 onClick={() => {
                   haptic.nudge()
                   if (recorder.status === "recording") {
@@ -391,24 +396,31 @@ export default function ConversationView({ conversation, lesson }: ConversationV
                   <MicIcon className="size-6" />
                 ) : null}
               </Button>
+              {recorder.status === "recording" ? <MicLevelMeter level={recorder.level} /> : null}
             </div>
             <p aria-live="polite" className="text-sm text-muted-foreground">
               <TextMorph>
                 {recorder.status === "recording"
                   ? "Tap to stop"
-                  : recorder.status === "encoding"
-                    ? "Processing"
-                    : phase === "transcribing"
-                      ? "Transcribing"
-                      : phase === "thinking"
-                        ? "Thinking"
-                        : "Tap to speak"}
+                  : recorder.status === "preparing"
+                    ? "Getting ready..."
+                    : recorder.status === "encoding"
+                      ? "Processing"
+                      : phase === "transcribing"
+                        ? "Transcribing"
+                        : phase === "thinking"
+                          ? "Thinking"
+                          : "Tap to speak"}
               </TextMorph>
             </p>
             <Button
               variant="ghost"
               size="sm"
-              disabled={phase !== "idle" || recorder.status === "recording"}
+              disabled={
+                phase !== "idle" ||
+                recorder.status === "recording" ||
+                recorder.status === "preparing"
+              }
               onClick={() => setTyping(true)}
             >
               Type instead

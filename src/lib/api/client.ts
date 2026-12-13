@@ -11,6 +11,8 @@ import type {
   ConversationGetResponse,
   ConversationStartResponse,
   ConversationTurnResponse,
+  ChapterLesson,
+  ChapterListItem,
   HomeResponse,
   Language,
   LessonCategory,
@@ -148,6 +150,11 @@ export const api = {
   },
 
   home: () => request<HomeResponse>("/api/home"),
+
+  chapters: () => request<ChapterListItem[]>("/api/chapters"),
+
+  chapterLesson: (slug: string, order: number) =>
+    request<ChapterLesson>(`/api/chapters/${encodeURIComponent(slug)}/lessons/${order}`),
 
   placement: (lang?: string) => request<PlacementResponse>(withQuery("/api/placement", { lang })),
 

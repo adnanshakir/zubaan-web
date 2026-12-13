@@ -19,6 +19,7 @@ import { filterServedAnswers, nextPlacementItem } from "@/lib/placement-flow"
 import { LEVEL_LABELS } from "@/lib/lesson-path"
 import { useApi } from "@/hooks/use-api"
 import { useWavRecorder } from "@/hooks/use-wav-recorder"
+import { MicLevelMeter } from "@/components/mic-level-meter"
 import { ErrorCard } from "@/components/error-card"
 import { FlowShell } from "@/components/flow-shell"
 import { ReadAloud } from "@/components/placement/read-aloud"
@@ -448,7 +449,7 @@ function FreePhase({
             type="button"
             variant="indigo"
             className="h-[52px] w-full text-base"
-            disabled={!sample || submitting || recording || transcribing}
+            disabled={!sample || submitting || recording || status === "preparing" || transcribing}
             loading={submitting}
             onClick={onFinish}
           >
@@ -482,10 +483,15 @@ function FreePhase({
           size="icon-lg"
           aria-label={recording ? "Stop recording" : "Record a sample"}
           loading={status === "encoding" || transcribing}
+          disabled={status === "preparing"}
           onClick={toggleRecording}
         >
           {recording ? <SquareIcon /> : <MicIcon />}
         </Button>
+        {status === "preparing" ? (
+          <span className="text-sm text-muted-foreground">Getting ready...</span>
+        ) : null}
+        {recording ? <MicLevelMeter level={recorder.level} /> : null}
         <span className="font-mono text-sm text-muted-foreground">{seconds}s</span>
         {sample ? (
           <span className="flex items-center gap-2 text-sm text-muted-foreground">

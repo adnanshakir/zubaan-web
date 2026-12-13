@@ -91,6 +91,13 @@ export default function HomeClient() {
         </div>
       </section>
 
+      <Link
+        href="/chapters"
+        className="mt-5 inline-block text-sm text-muted-foreground underline-offset-4 hover:underline"
+      >
+        Chapters (beta)
+      </Link>
+
       <Button
         variant="ghost"
         size="sm"

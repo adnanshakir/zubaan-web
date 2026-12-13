@@ -14,6 +14,7 @@ interface McqExerciseProps {
   checked?: boolean
   variant?: "lesson" | "placement"
   lang?: string
+  showHindiHint?: boolean
 }
 
 export function McqExercise({
@@ -24,6 +25,7 @@ export function McqExercise({
   checked = false,
   variant = "lesson",
   lang = "hi",
+  showHindiHint = true,
 }: McqExerciseProps) {
   const [options] = useState(() => shuffle(exercise.options))
   const isPlacement = variant === "placement"
@@ -51,7 +53,7 @@ export function McqExercise({
         >
           {exercise.prompt}
         </h2>
-        {exercise.promptHi ? (
+        {showHindiHint && exercise.promptHi ? (
           <p
             className={
               isPlacement

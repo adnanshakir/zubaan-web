@@ -29,25 +29,43 @@ export default function ChaptersClient() {
               <div>
                 <h2 className="text-lg font-medium">{chapter.title}</h2>
                 <p className="mt-1 text-sm text-muted-foreground">{chapter.canDo}</p>
+                {chapter.completed ? (
+                  <p className="mt-1 text-sm text-emerald-400">
+                    {chapter.testedOut ? "Completed by test-out" : "Chapter completed"}
+                  </p>
+                ) : null}
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {chapter.lessons.map((lesson) => (
                   <Button
                     key={lesson.order}
                     variant="outline"
-                    asChild
+                    asChild={lesson.status !== "locked"}
+                    disabled={lesson.status === "locked"}
                     className="h-auto min-h-12 text-left whitespace-normal"
                   >
-                    <Link
-                      href={`/chapters/${encodeURIComponent(chapter.slug)}/${lesson.order}/play`}
-                    >
+                    {lesson.status === "locked" ? (
                       <span className="flex flex-col items-start">
-                        <span className="text-xs text-muted-foreground capitalize">
-                          {lesson.role}
-                        </span>
                         <span>{lesson.title}</span>
+                        <span className="text-xs">Locked</span>
                       </span>
-                    </Link>
+                    ) : (
+                      <Link
+                        href={`/chapters/${encodeURIComponent(chapter.slug)}/${lesson.order}/play`}
+                      >
+                        <span className="flex flex-col items-start">
+                          <span className="text-xs text-muted-foreground capitalize">
+                            {lesson.role} · {lesson.status}
+                          </span>
+                          <span>{lesson.title}</span>
+                          {lesson.bestScore !== null ? (
+                            <span className="text-xs text-muted-foreground">
+                              Best: {lesson.bestScore}
+                            </span>
+                          ) : null}
+                        </span>
+                      </Link>
+                    )}
                   </Button>
                 ))}
               </div>

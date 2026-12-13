@@ -71,17 +71,17 @@ export default function LessonPlayClient({ id }: { id: string }) {
 }
 
 type PlayerProps =
-  | { id: string; lesson: LessonDetail; chapter?: never; onReplay?: never }
-  | { id?: never; lesson: ChapterExerciseLesson; chapter: true; onReplay: () => void }
+  | { id: string; lesson: LessonDetail; chapter?: never; attemptId?: never }
+  | { id?: never; lesson: ChapterExerciseLesson; chapter: true; attemptId: string }
 
 export function ChapterPlayer({
   lesson,
-  onReplay,
+  attemptId,
 }: {
   lesson: ChapterExerciseLesson
-  onReplay: () => void
+  attemptId: string
 }) {
-  return <LessonPlayer lesson={lesson} chapter onReplay={onReplay} />
+  return <LessonPlayer lesson={lesson} chapter attemptId={attemptId} />
 }
 
 function LessonPlayer(props: PlayerProps) {
@@ -114,6 +114,14 @@ function LessonPlayer(props: PlayerProps) {
   const attemptCompleted = useRef(false)
   const pendingAttempt = useRef<Promise<string> | null>(null)
   const attemptSync = useRef<ReturnType<typeof createAttemptSync> | null>(null)
+  const chapterAttemptId = isChapter ? props.attemptId : null
+
+  useEffect(() => {
+    if (chapterAttemptId) {
+      attemptId.current = chapterAttemptId
+      attemptSync.current = createAttemptSync(chapterAttemptId)
+    }
+  }, [chapterAttemptId])
 
   useEffect(() => {
     if (!isChapter && "progress" in lesson && lesson.progress.status === "locked") {
@@ -157,11 +165,6 @@ function LessonPlayer(props: PlayerProps) {
   )
   const attempted = Object.keys(results).length
   const progress = totalExercises === 0 ? 0 : (attempted / totalExercises) * 100
-  const missedExercises = isChapter
-    ? lesson.stages
-        .flatMap((currentStage) => currentStage.exercises)
-        .filter((exercise) => results[exercise.id] === false)
-    : []
   const stats = useMemo(() => {
     if (!stage) return { firstTry: 0, total: 0 }
     const stageIds = new Set(stage.exercises.map((exercise) => exercise.id))
@@ -383,6 +386,21 @@ function LessonPlayer(props: PlayerProps) {
     }
   }
 
+  async function finishChapter() {
+    if (!isChapter || !attemptId.current) return
+    setStarting(true)
+    try {
+      await attemptSync.current?.flush()
+      await api.completeAttempt(attemptId.current, { bestStreak })
+      router.push(
+        `/chapters/${encodeURIComponent(chapterMeta!.chapterSlug)}/${chapterMeta!.order}/summary?attemptId=${attemptId.current}`,
+      )
+    } catch (error) {
+      notifyError(describeError(error))
+      setStarting(false)
+    }
+  }
+
   const setResult = (correct: boolean, label?: string, verdict?: "said" | "close" | "missed") => {
     const skipFeedback = skipRequested.current
     skipRequested.current = false
@@ -538,28 +556,9 @@ function LessonPlayer(props: PlayerProps) {
 
         {phase === "ready" && chapterMeta ? (
           <div className="flex flex-col gap-5">
-            <h1 className="text-2xl font-semibold tracking-tight">{chapterMeta.title} complete</h1>
-            <p className="text-muted-foreground">
-              {Object.values(results).filter(Boolean).length} of {totalExercises} correct on the
-              first try
-            </p>
-            <div>
-              <h2 className="font-medium">Missed items</h2>
-              {missedExercises.length ? (
-                <ul className="mt-2 list-disc space-y-2 pl-5 text-sm text-muted-foreground">
-                  {missedExercises.map((exercise) => (
-                    <li key={exercise.id}>{exerciseLabel(exercise, lesson)}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-2 text-sm text-muted-foreground">None</p>
-              )}
-            </div>
-            <Button variant="indigo" onClick={props.onReplay}>
-              Play again
-            </Button>
-            <Button variant="ghost" asChild>
-              <Link href="/chapters">Back to chapters</Link>
+            <h1 className="text-2xl font-semibold tracking-tight">Lesson complete</h1>
+            <Button variant="indigo" loading={starting} onClick={() => void finishChapter()}>
+              See your results
             </Button>
           </div>
         ) : null}
@@ -786,27 +785,4 @@ function canCheck(exercise: Exercise | undefined, answer: Answer): boolean {
     return false
   }
   return Array.isArray(answer) ? answer.length > 0 : answer !== null && answer.length > 0
-}
-
-function exerciseLabel(exercise: Exercise, lesson: Pick<LessonDetail, "sentences">): string {
-  switch (exercise.type) {
-    case "mcq":
-    case "listen_pick":
-    case "match_pairs":
-      return exercise.prompt
-    case "gap":
-    case "type_gap":
-      return exercise.sentence
-    case "order_words":
-      return exercise.answer
-    case "dictation":
-      return exercise.text
-    case "reply_speak":
-      return exercise.ai
-    case "speak":
-      return (
-        sentenceById(lesson, exercise.sentenceId)?.text ??
-        `Speaking exercise ${exercise.sentenceId}`
-      )
-  }
 }

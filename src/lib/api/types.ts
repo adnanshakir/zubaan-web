@@ -214,11 +214,15 @@ export interface ChapterListItem {
   canDo: string
   level: Level
   order: number
+  completed: boolean
+  testedOut: boolean
   lessons: Array<{
     order: number
     role: ChapterLessonRole
     title: string
     length: number
+    status: "locked" | "available" | "completed"
+    bestScore: number | null
   }>
 }
 
@@ -252,6 +256,20 @@ export interface ChapterChallengeLesson {
 }
 
 export type ChapterLesson = ChapterExerciseLesson | ChapterChallengeLesson
+
+export interface ChapterProgressResponse {
+  chapterSlug: string
+  lessonOrder: number
+  bestScore: number
+  attempts: number
+  passed: boolean
+  newlyPassed: boolean
+  passScore: number
+  nextLessonOrder: number | null
+  completed: boolean
+  testedOut: boolean
+  score?: number
+}
 
 export interface LessonProgressResponse {
   lessonId: string
@@ -422,6 +440,8 @@ export interface ConversationGetResponse {
   endedAt?: string // ISO 8601; present once completed
   durationSec?: number // present once completed
   feedback: ConversationFeedback | null
+  chapterSlug?: string
+  lessonOrder?: number
 }
 
 export interface ConversationMessage {
@@ -439,7 +459,11 @@ export type MistakeType = "grammar" | "tense" | "preposition" | "word_choice" | 
 
 export interface LessonAttemptResponse {
   attemptId: string
-  lessonId: string
+  lessonId: string | null
+  chapterSlug?: string
+  lessonOrder?: number
+  role?: ChapterLessonRole
+  chapterLesson?: ChapterExerciseLesson
   startedAt: string
   completedAt: string | null
   bestStreak: number

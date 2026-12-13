@@ -335,10 +335,20 @@ export default function ConversationView({ conversation, lesson }: ConversationV
         {ended ? (
           <>
             <Button asChild variant="indigo" className="w-full">
-              <Link href={`/conversation/${conversation.conversationId}/summary`}>See summary</Link>
+              <Link
+                href={
+                  conversation.chapterSlug && conversation.lessonOrder && conversation.attemptId
+                    ? `/chapters/${encodeURIComponent(conversation.chapterSlug)}/${conversation.lessonOrder}/summary?conversationId=${conversation.conversationId}`
+                    : `/conversation/${conversation.conversationId}/summary`
+                }
+              >
+                See summary
+              </Link>
             </Button>
             <Button asChild variant="ghost" size="sm">
-              <Link href="/lessons">Back to lessons</Link>
+              <Link href={conversation.chapterSlug ? "/chapters" : "/lessons"}>
+                Back to {conversation.chapterSlug ? "chapters" : "lessons"}
+              </Link>
             </Button>
           </>
         ) : typing ? (

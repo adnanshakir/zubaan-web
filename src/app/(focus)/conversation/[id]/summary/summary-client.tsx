@@ -6,6 +6,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { CheckIcon, FlameIcon, PencilLineIcon, XIcon } from "lucide-react"
 import { api, describeError } from "@/lib/api/client"
+import type { ChapterExerciseLesson, ChapterProgressResponse, Exercise } from "@/lib/api/types"
 import { summarize, lessonScore, type PhraseScore } from "@/lib/lesson-score"
 import { scoreLabel } from "@/lib/summary-score"
 import { haptic } from "@/lib/haptics"
@@ -27,34 +28,85 @@ const CORRECTION_LABELS = {
   other: "Other",
 } as const
 
-export default function SummaryClient({ id }: { id: string }) {
+export default function SummaryClient({
+  id,
+  chapter,
+}: {
+  id?: string
+  chapter?: { slug: string; order: number; attemptId?: string; conversationId?: string }
+}) {
   const router = useRouter()
   const load = useCallback(async () => {
+    if (chapter) {
+      if (chapter.conversationId) {
+        const conversation = await api.conversation(chapter.conversationId)
+        if (
+          conversation.chapterSlug !== chapter.slug ||
+          conversation.lessonOrder !== chapter.order ||
+          !conversation.attemptId
+        )
+          throw new Error("Challenge conversation not found")
+        const [lesson, attempt] = await Promise.all([
+          api.lesson(conversation.lessonId),
+          api.attempt(conversation.attemptId),
+        ])
+        if (
+          attempt.chapterSlug !== chapter.slug ||
+          attempt.lessonOrder !== chapter.order ||
+          attempt.role !== "challenge" ||
+          attempt.attemptId !== conversation.attemptId
+        )
+          throw new Error("Challenge attempt not found")
+        return { conversation, lesson, attempt }
+      }
+      if (!chapter.attemptId) throw new Error("Chapter attempt not found")
+      const attempt = await api.attempt(chapter.attemptId)
+      if (
+        attempt.chapterSlug !== chapter.slug ||
+        attempt.lessonOrder !== chapter.order ||
+        !attempt.chapterLesson
+      )
+        throw new Error("Chapter attempt not found")
+      return { conversation: null, lesson: attempt.chapterLesson, attempt }
+    }
+    if (!id) throw new Error("Conversation not found")
     const conversation = await api.conversation(id)
     const [lesson, attempt] = await Promise.all([
       api.lesson(conversation.lessonId),
       conversation.attemptId ? api.attempt(conversation.attemptId) : Promise.resolve(null),
     ])
     return { conversation, lesson, attempt }
-  }, [id])
+  }, [id, chapter])
   const { data, error, loading, reload } = useApi(load)
   const [starting, setStarting] = useState(false)
-  const [progressResult, setProgressResult] = useState<Awaited<
-    ReturnType<typeof api.saveProgress>
-  > | null>(null)
+  const [progressResult, setProgressResult] = useState<
+    Awaited<ReturnType<typeof api.saveProgress>> | ChapterProgressResponse | null
+  >(null)
   const [progressError, setProgressError] = useState(false)
   const [progressRetry, setProgressRetry] = useState(0)
   const progressSaved = useRef(false)
 
   useEffect(() => {
-    if (!data || data.conversation.status !== "completed") return
-    const summary = summarize(data.lesson, data.attempt, data.conversation)
+    if (!data || (data.conversation && data.conversation.status !== "completed")) return
+    const summary = summarize(
+      data.lesson,
+      chapter?.conversationId ? null : data.attempt,
+      data.conversation,
+    )
     const score = lessonScore(summary.input)
-    if (!data.conversation.attemptId || progressSaved.current) return
+    if ((!chapter && !data.conversation?.attemptId) || progressSaved.current) return
     progressSaved.current = true
     setProgressError(false)
-    void api
-      .saveProgress(data.conversation.lessonId, { score, conversationId: id })
+    void (
+      chapter?.conversationId
+        ? api.saveChallengeProgress(chapter.slug, chapter.order, chapter.conversationId)
+        : chapter?.attemptId
+          ? api.saveChapterProgress(chapter.slug, chapter.order, {
+              attemptId: chapter.attemptId,
+              score,
+            })
+          : api.saveProgress(data.conversation!.lessonId, { score, conversationId: id! })
+    )
       .then((result) => {
         setProgressResult(result)
         if (result.newlyPassed) {
@@ -66,7 +118,7 @@ export default function SummaryClient({ id }: { id: string }) {
         progressSaved.current = false
         setProgressError(true)
       })
-  }, [data, id, progressRetry])
+  }, [data, id, chapter, progressRetry])
 
   if (loading) {
     return (
@@ -87,24 +139,34 @@ export default function SummaryClient({ id }: { id: string }) {
   }
   if (!data) return null
 
-  if (data.conversation.status === "active") {
+  if (data.conversation?.status === "active") {
     return (
       <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 py-8">
         <Card className="flex flex-col gap-4 rounded-2xl p-5 shadow-none">
           <h1 className="text-lg font-medium">This conversation isn&apos;t finished yet.</h1>
           <Button asChild variant="indigo">
-            <Link href={`/conversation/${id}`}>Continue conversation</Link>
+            <Link href={`/conversation/${data.conversation.conversationId}`}>
+              Continue conversation
+            </Link>
           </Button>
         </Card>
       </div>
     )
   }
 
-  const summary = summarize(data.lesson, data.attempt, data.conversation)
-  const score = lessonScore(summary.input)
-  const lessonId = data.conversation.lessonId
+  const summary = summarize(
+    data.lesson,
+    chapter?.conversationId ? null : data.attempt,
+    data.conversation,
+  )
+  const serverScore =
+    chapter?.conversationId && progressResult && "score" in progressResult
+      ? progressResult.score
+      : undefined
+  const score = serverScore ?? lessonScore(summary.input)
+  const lessonId = data.conversation?.lessonId ?? null
   const phraseCount = summary.perPhrase.filter((phrase) => phrase.outcome === "exact").length
-  const chatCorrections = data.conversation.messages.flatMap((message) =>
+  const chatCorrections = (data.conversation?.messages ?? []).flatMap((message) =>
     message.correction
       ? [{ original: message.text, ...message.correction, source: "chat" as const }]
       : [],
@@ -118,6 +180,18 @@ export default function SummaryClient({ id }: { id: string }) {
       source: "exercise" as const,
     })) ?? []
   const mistakes = [...exerciseCorrections, ...chatCorrections]
+  const missedExercises =
+    chapter && data.attempt && "meta" in data.lesson
+      ? data.attempt.results
+          .filter((result) => ["wrong", "missed", "close", "skipped"].includes(result.result))
+          .map((result) =>
+            data.lesson.stages
+              .flatMap((stage) => stage.exercises)
+              .find((exercise) => exercise.id === result.exerciseId),
+          )
+          .filter((exercise): exercise is Exercise => exercise !== undefined)
+          .map((exercise) => chapterExerciseLabel(exercise, data.lesson as ChapterExerciseLesson))
+      : []
   const counts = mistakes.reduce<Record<string, number>>((result, mistake) => {
     result[mistake.type] = (result[mistake.type] ?? 0) + 1
     return result
@@ -128,6 +202,7 @@ export default function SummaryClient({ id }: { id: string }) {
   )
 
   async function chatAgain() {
+    if (!lessonId) return
     setStarting(true)
     try {
       const result = await api.startConversation(lessonId)
@@ -141,41 +216,56 @@ export default function SummaryClient({ id }: { id: string }) {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 py-8">
       <div className="flex animate-in flex-col items-center text-center duration-200 fade-in-0 slide-in-from-bottom-1">
-        <span className="text-sm text-muted-foreground">{data.lesson.title}</span>
+        <span className="text-sm text-muted-foreground">
+          {"title" in data.lesson ? data.lesson.title : data.lesson.meta.title}
+        </span>
         <div className="mt-4">
           <ScoreRing score={score} label={scoreLabel(score)} />
         </div>
-        <ProgressCard
-          result={progressResult}
-          hasAttempt={data.conversation.attemptId !== null}
-          error={progressError}
-          onRetry={() => setProgressRetry((current) => current + 1)}
-        />
-        <p className="mt-3 text-sm text-muted-foreground">
-          {phraseCount} of {summary.perPhrase.length} phrases said in the conversation
-        </p>
+        {chapter ? (
+          <ChapterProgressCard
+            result={progressResult as ChapterProgressResponse | null}
+            error={progressError}
+            onRetry={() => setProgressRetry((current) => current + 1)}
+            slug={chapter.slug}
+          />
+        ) : (
+          <ProgressCard
+            result={progressResult as Awaited<ReturnType<typeof api.saveProgress>> | null}
+            hasAttempt={data.conversation?.attemptId !== null}
+            error={progressError}
+            onRetry={() => setProgressRetry((current) => current + 1)}
+          />
+        )}
+        {data.conversation ? (
+          <p className="mt-3 text-sm text-muted-foreground">
+            {phraseCount} of {summary.perPhrase.length} phrases said in the conversation
+          </p>
+        ) : null}
       </div>
 
-      <div className="mt-8 grid grid-cols-3 gap-3">
-        <Stat
-          value={data.attempt ? `${summary.firstTryCorrect}/${summary.firstTryTotal}` : "-"}
-          label="First try"
-        />
-        <Stat value={summary.skipped} label="Skipped" />
-        <Stat
-          value={
-            data.attempt ? (
-              <span className="flex items-center gap-1">
-                <FlameIcon className="size-4 text-amber-400" />
-                {data.attempt.bestStreak}
-              </span>
-            ) : (
-              "-"
-            )
-          }
-          label="Best streak"
-        />
-      </div>
+      {!chapter?.conversationId ? (
+        <div className="mt-8 grid grid-cols-3 gap-3">
+          <Stat
+            value={data.attempt ? `${summary.firstTryCorrect}/${summary.firstTryTotal}` : "-"}
+            label="First try"
+          />
+          <Stat value={summary.skipped} label="Skipped" />
+          <Stat
+            value={
+              data.attempt ? (
+                <span className="flex items-center gap-1">
+                  <FlameIcon className="size-4 text-amber-400" />
+                  {data.attempt.bestStreak}
+                </span>
+              ) : (
+                "-"
+              )
+            }
+            label="Best streak"
+          />
+        </div>
+      ) : null}
 
       <section className="mt-8">
         <h2 className="text-lg font-medium">How you did</h2>
@@ -200,28 +290,31 @@ export default function SummaryClient({ id }: { id: string }) {
         </Card>
       </section>
 
-      <section className="mt-8">
-        <h2 className="text-lg font-medium">Phrases</h2>
-        <div className="mt-3 flex flex-col gap-3">
-          {summary.perPhrase.map((phrase, index) => (
-            <PhraseCard key={`${phrase.phrase}-${index}`} phrase={phrase} />
-          ))}
-        </div>
-      </section>
+      {data.conversation ? (
+        <section className="mt-8">
+          <h2 className="text-lg font-medium">Phrases</h2>
+          <div className="mt-3 flex flex-col gap-3">
+            {summary.perPhrase.map((phrase, index) => (
+              <PhraseCard key={`${phrase.phrase}-${index}`} phrase={phrase} />
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <section className="mt-8">
         <h2 className="text-lg font-medium">Work on this</h2>
-        {mistakes.length === 0 ? (
+        {mistakes.length === 0 && missedExercises.length === 0 ? (
           <p className="mt-3 flex items-center gap-1 text-sm text-emerald-400">
             <CheckIcon className="size-4" />
             No mistakes. Nice work.
           </p>
         ) : (
           <>
-            <p className="mt-3 text-sm">
-              Most mistakes: {CORRECTION_LABELS[mostCommon?.type ?? "other"]} (
-              {mostCommon ? counts[mostCommon.type] : 0})
-            </p>
+            {mostCommon ? (
+              <p className="mt-3 text-sm">
+                Most mistakes: {CORRECTION_LABELS[mostCommon.type]} ({counts[mostCommon.type]})
+              </p>
+            ) : null}
             <div className="mt-3 flex flex-col gap-3">
               {mistakes.map((mistake, index) => (
                 <div key={`${mistake.original}-${index}`} className="flex gap-2">
@@ -236,27 +329,112 @@ export default function SummaryClient({ id }: { id: string }) {
                 </div>
               ))}
             </div>
+            {missedExercises.length > 0 ? (
+              <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+                {missedExercises.map((label, index) => (
+                  <li key={`${label}-${index}`}>{label}</li>
+                ))}
+              </ul>
+            ) : null}
           </>
         )}
       </section>
 
       <div className="mt-auto flex flex-col gap-2 pt-8">
         <Button asChild variant="indigo" className="w-full">
-          <Link href={`/lessons/${lessonId}/play`}>Practice again</Link>
+          <Link
+            href={
+              chapter
+                ? `/chapters/${encodeURIComponent(chapter.slug)}/${chapter.order}/play`
+                : `/lessons/${lessonId}/play`
+            }
+          >
+            Practice again
+          </Link>
         </Button>
-        <Button
-          variant="outline"
-          className="w-full"
-          loading={starting}
-          onClick={() => void chatAgain()}
-        >
-          Chat again
-        </Button>
+        {data.conversation && !chapter ? (
+          <Button
+            variant="outline"
+            className="w-full"
+            loading={starting}
+            onClick={() => void chatAgain()}
+          >
+            Chat again
+          </Button>
+        ) : null}
         <Button asChild variant="ghost" className="w-full">
-          <Link href="/lessons">Back to lessons</Link>
+          <Link href={chapter ? "/chapters" : "/lessons"}>
+            Back to {chapter ? "chapters" : "lessons"}
+          </Link>
         </Button>
       </div>
     </div>
+  )
+}
+
+function chapterExerciseLabel(exercise: Exercise, lesson: ChapterExerciseLesson): string {
+  switch (exercise.type) {
+    case "mcq":
+    case "listen_pick":
+    case "match_pairs":
+      return exercise.prompt
+    case "gap":
+    case "type_gap":
+      return exercise.sentence
+    case "order_words":
+      return exercise.answer
+    case "dictation":
+      return exercise.text
+    case "reply_speak":
+      return exercise.ai
+    case "speak":
+      return (
+        lesson.sentences.find((sentence) => sentence.id === exercise.sentenceId)?.text ??
+        exercise.sentenceId
+      )
+  }
+}
+
+function ChapterProgressCard({
+  result,
+  error,
+  onRetry,
+  slug,
+}: {
+  result: ChapterProgressResponse | null
+  error: boolean
+  onRetry: () => void
+  slug: string
+}) {
+  if (error)
+    return (
+      <Card className="mt-6 flex flex-col gap-3 rounded-2xl p-4 shadow-none">
+        <p className="text-sm">Couldn&apos;t save your lesson progress.</p>
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          Try again
+        </Button>
+      </Card>
+    )
+  if (!result) return null
+  return (
+    <Card className="mt-6 flex flex-col gap-3 rounded-2xl p-4 shadow-none">
+      <p className="text-sm">
+        {result.testedOut
+          ? "Chapter completed (test-out)"
+          : result.completed
+            ? "Chapter completed"
+            : result.passed
+              ? "Lesson complete"
+              : `Score ${result.passScore} or more to unlock the next lesson. Best so far: ${result.bestScore}.`}
+      </p>
+      {result.nextLessonOrder ? (
+        <Button asChild variant="indigo">
+          <Link href={`/chapters/${encodeURIComponent(slug)}/${result.nextLessonOrder}/play`}>
+            Start next lesson
+          </Link>
+        </Button>
+      ) : null}
+    </Card>
   )
 }
 

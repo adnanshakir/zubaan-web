@@ -12,12 +12,14 @@ import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 
 export default function ChapterPlayClient({ slug, order }: { slug: string; order: string }) {
-  const load = useCallback(() => {
+  const load = useCallback(async () => {
     const lessonOrder = Number(order)
     if (!Number.isSafeInteger(lessonOrder) || lessonOrder < 1) {
-      return Promise.reject(new ApiError(400, "Invalid chapter lesson order"))
+      throw new ApiError(400, "Invalid chapter lesson order")
     }
-    return api.chapterLesson(slug, lessonOrder)
+    const preview = await api.chapterLesson(slug, lessonOrder)
+    if ("lessonId" in preview) return { lesson: preview, attemptId: null }
+    return api.startChapterAttempt(slug, lessonOrder)
   }, [slug, order])
   const { data, error, loading, reload } = useApi(load)
 
@@ -38,11 +40,12 @@ export default function ChapterPlayClient({ slug, order }: { slug: string; order
     )
   }
   if (!data) return null
-  if ("lessonId" in data) return <ChallengeStart lessonId={data.lessonId} title={data.meta.title} />
-  return <ChapterPlayer lesson={data} onReplay={reload} />
+  if ("lessonId" in data.lesson)
+    return <ChallengeStart slug={slug} order={Number(order)} title={data.lesson.meta.title} />
+  return <ChapterPlayer key={data.attemptId} lesson={data.lesson} attemptId={data.attemptId!} />
 }
 
-function ChallengeStart({ lessonId, title }: { lessonId: string; title: string }) {
+function ChallengeStart({ slug, order, title }: { slug: string; order: number; title: string }) {
   const router = useRouter()
   const [starting, setStarting] = useState(false)
   const [block, setBlock] = useState<string | null>(null)
@@ -51,16 +54,8 @@ function ChallengeStart({ lessonId, title }: { lessonId: string; title: string }
     setStarting(true)
     setBlock(null)
     try {
-      const lesson = await api.lesson(lessonId)
-      if (lesson.progress.status === "locked") {
-        setBlock(
-          lesson.progress.unlockAfter
-            ? `Finish ${lesson.progress.unlockAfter.title} to unlock this lesson.`
-            : "This lesson is locked.",
-        )
-        return
-      }
-      const result = await api.startConversation(lessonId)
+      const { attemptId } = await api.startChapterAttempt(slug, order)
+      const result = await api.startChapterConversation(slug, order, attemptId)
       router.push(`/conversation/${result.conversationId}`)
     } catch (error) {
       setBlock(describeError(error))

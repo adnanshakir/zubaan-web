@@ -13,6 +13,7 @@ import type {
   ConversationTurnResponse,
   ChapterLesson,
   ChapterListItem,
+  ChapterProgressResponse,
   HomeResponse,
   Language,
   LessonCategory,
@@ -155,6 +156,26 @@ export const api = {
 
   chapterLesson: (slug: string, order: number) =>
     request<ChapterLesson>(`/api/chapters/${encodeURIComponent(slug)}/lessons/${order}`),
+  startChapterAttempt: (slug: string, order: number) =>
+    request<{ attemptId: string; lesson: ChapterLesson }>(
+      `/api/chapters/${encodeURIComponent(slug)}/lessons/${order}/attempts`,
+      { method: "POST" },
+    ),
+  startChapterConversation: (slug: string, order: number, attemptId: string) =>
+    request<ConversationStartResponse>(
+      `/api/chapters/${encodeURIComponent(slug)}/lessons/${order}/conversations`,
+      post({ attemptId }),
+    ),
+  saveChapterProgress: (slug: string, order: number, body: { attemptId: string; score: number }) =>
+    request<ChapterProgressResponse>(
+      `/api/chapters/${encodeURIComponent(slug)}/lessons/${order}/progress`,
+      post(body),
+    ),
+  saveChallengeProgress: (slug: string, order: number, conversationId: string) =>
+    request<ChapterProgressResponse>(
+      `/api/chapters/${encodeURIComponent(slug)}/lessons/${order}/progress`,
+      post({ conversationId }),
+    ),
 
   placement: (lang?: string) => request<PlacementResponse>(withQuery("/api/placement", { lang })),
 

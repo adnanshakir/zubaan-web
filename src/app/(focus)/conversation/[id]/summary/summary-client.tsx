@@ -6,7 +6,12 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { CheckIcon, FlameIcon, PencilLineIcon, XIcon } from "lucide-react"
 import { api, describeError } from "@/lib/api/client"
-import type { ChapterExerciseLesson, ChapterProgressResponse, Exercise } from "@/lib/api/types"
+import type {
+  ChapterExerciseLesson,
+  ChapterProgressResponse,
+  Exercise,
+  RecommendedChapterLesson,
+} from "@/lib/api/types"
 import { summarize, lessonScore, type PhraseScore } from "@/lib/lesson-score"
 import { scoreLabel } from "@/lib/summary-score"
 import { haptic } from "@/lib/haptics"
@@ -92,6 +97,7 @@ export default function SummaryClient({
   >(null)
   const [progressError, setProgressError] = useState(false)
   const [progressRetry, setProgressRetry] = useState(0)
+  const [nextChapterLesson, setNextChapterLesson] = useState<RecommendedChapterLesson | null>(null)
   const progressSaved = useRef(false)
 
   useEffect(() => {
@@ -118,6 +124,11 @@ export default function SummaryClient({
     )
       .then((result) => {
         setProgressResult(result)
+        if (chapter)
+          void api
+            .home()
+            .then((home) => setNextChapterLesson(home.recommendedChapterLesson))
+            .catch(() => {})
         if (result.newlyPassed) {
           sfx.play("unlock")
           haptic.success()
@@ -236,7 +247,7 @@ export default function SummaryClient({
             result={progressResult as ChapterProgressResponse | null}
             error={progressError}
             onRetry={() => setProgressRetry((current) => current + 1)}
-            slug={chapter.slug}
+            nextLesson={nextChapterLesson}
           />
         ) : (
           <ProgressCard
@@ -423,12 +434,12 @@ function ChapterProgressCard({
   result,
   error,
   onRetry,
-  slug,
+  nextLesson,
 }: {
   result: ChapterProgressResponse | null
   error: boolean
   onRetry: () => void
-  slug: string
+  nextLesson: RecommendedChapterLesson | null
 }) {
   if (error)
     return (
@@ -451,10 +462,12 @@ function ChapterProgressCard({
               ? "Lesson complete"
               : `Score ${result.passScore} or more to unlock the next lesson. Best so far: ${result.bestScore}.`}
       </p>
-      {result.nextLessonOrder ? (
+      {nextLesson ? (
         <Button asChild variant="indigo">
-          <Link href={`/chapters/${encodeURIComponent(slug)}/${result.nextLessonOrder}/play`}>
-            Start next lesson
+          <Link
+            href={`/chapters/${encodeURIComponent(nextLesson.chapterSlug)}/${nextLesson.lessonOrder}/play`}
+          >
+            Next: {nextLesson.lessonTitle}
           </Link>
         </Button>
       ) : null}

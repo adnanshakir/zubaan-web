@@ -92,6 +92,15 @@ export interface OnboardingResponse {
   userId: string
   user: User
   recommendedLesson: LessonListItem | null
+  recommendedChapterLesson: RecommendedChapterLesson | null
+}
+
+export interface RecommendedChapterLesson {
+  chapterSlug: string
+  chapterTitle: string
+  lessonOrder: number
+  lessonRole: ChapterLessonRole
+  lessonTitle: string
 }
 
 export interface HomeResponse {
@@ -100,6 +109,14 @@ export interface HomeResponse {
   pathProgress: { completed: number; total: number }
   allCompleted: boolean
   placementDone: boolean
+  recommendedChapterLesson: RecommendedChapterLesson | null
+  chapterPath: {
+    completedChapters: number
+    totalChapters: number
+    currentChapterSlug: string | null
+    allCompleted: boolean
+  }
+  review: { available: boolean; dueCount: number }
 }
 
 export type PlacementItemKind = "mcq" | "listen_pick" | "read_aloud"
@@ -216,6 +233,9 @@ export interface ChapterListItem {
   order: number
   completed: boolean
   testedOut: boolean
+  status: "locked" | "available" | "completed"
+  isCurrent: boolean
+  skippedBelowStart: boolean
   lessons: Array<{
     order: number
     role: ChapterLessonRole

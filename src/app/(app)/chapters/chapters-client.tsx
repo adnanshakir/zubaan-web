@@ -48,10 +48,20 @@ export default function ChaptersClient() {
           <ErrorCard error={error} onRetry={reload} />
         ) : chapters?.length ? (
           chapters.map((chapter) => (
-            <Card key={chapter.slug} className="gap-4 rounded-2xl p-5 shadow-none">
+            <Card
+              key={chapter.slug}
+              className={`gap-4 rounded-2xl p-5 shadow-none ${chapter.isCurrent ? "border-indigo-500/70" : ""}`}
+            >
               <div>
                 <h2 className="text-lg font-medium">{chapter.title}</h2>
                 <p className="mt-1 text-sm text-muted-foreground">{chapter.canDo}</p>
+                <p className="mt-1 text-xs font-medium text-muted-foreground capitalize">
+                  {chapter.isCurrent ? "Current chapter · " : ""}
+                  {chapter.status}
+                </p>
+                {chapter.skippedBelowStart ? (
+                  <p className="mt-1 text-sm text-amber-400">Skipped ahead / open for practice</p>
+                ) : null}
                 {chapter.completed ? (
                   <p className="mt-1 text-sm text-emerald-400">
                     {chapter.testedOut ? "Completed by test-out" : "Chapter completed"}
@@ -63,11 +73,11 @@ export default function ChaptersClient() {
                   <Button
                     key={lesson.order}
                     variant="outline"
-                    asChild={lesson.status !== "locked"}
-                    disabled={lesson.status === "locked"}
+                    asChild={chapter.status !== "locked" && lesson.status !== "locked"}
+                    disabled={chapter.status === "locked" || lesson.status === "locked"}
                     className="h-auto min-h-12 text-left whitespace-normal"
                   >
-                    {lesson.status === "locked" ? (
+                    {chapter.status === "locked" || lesson.status === "locked" ? (
                       <span className="flex flex-col items-start">
                         <span>{lesson.title}</span>
                         <span className="text-xs">Locked</span>

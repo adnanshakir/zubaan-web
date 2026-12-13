@@ -271,6 +271,25 @@ export interface ChapterProgressResponse {
   score?: number
 }
 
+export interface ReviewResponse {
+  available: boolean
+  dueCount: number
+  items: Array<{ itemSlug: string; text: string; strength: number; kind: "weak" | "fading" }>
+}
+
+export interface ReviewAttemptResponse {
+  attemptId: string
+  lesson: ChapterExerciseLesson
+  snapshot: Array<{
+    exerciseId: string
+    stageId: string
+    slug: string
+    type: Exercise["type"]
+    difficulty: number
+    itemSlugs: string[]
+  }>
+}
+
 export interface LessonProgressResponse {
   lessonId: string
   bestScore: number
@@ -460,6 +479,8 @@ export type MistakeType = "grammar" | "tense" | "preposition" | "word_choice" | 
 export interface LessonAttemptResponse {
   attemptId: string
   lessonId: string | null
+  source?: "review"
+  reviewItems?: Array<{ itemSlug: string; strengthBefore: number; strengthAfter: number }>
   chapterSlug?: string
   lessonOrder?: number
   role?: ChapterLessonRole

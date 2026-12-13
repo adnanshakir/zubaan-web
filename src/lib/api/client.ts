@@ -14,6 +14,8 @@ import type {
   ChapterLesson,
   ChapterListItem,
   ChapterProgressResponse,
+  ReviewResponse,
+  ReviewAttemptResponse,
   HomeResponse,
   Language,
   LessonCategory,
@@ -153,6 +155,9 @@ export const api = {
   home: () => request<HomeResponse>("/api/home"),
 
   chapters: () => request<ChapterListItem[]>("/api/chapters"),
+  review: () => request<ReviewResponse>("/api/review"),
+  startReviewAttempt: () =>
+    request<ReviewAttemptResponse>("/api/review/attempts", { method: "POST" }),
 
   chapterLesson: (slug: string, order: number) =>
     request<ChapterLesson>(`/api/chapters/${encodeURIComponent(slug)}/lessons/${order}`),

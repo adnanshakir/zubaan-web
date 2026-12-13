@@ -11,11 +11,34 @@ import { Skeleton } from "@/components/ui/skeleton"
 
 export default function ChaptersClient() {
   const { data: chapters, error, loading, reload } = useApi(api.chapters)
+  const {
+    data: review,
+    error: reviewError,
+    loading: reviewLoading,
+    reload: reloadReview,
+  } = useApi(api.review)
 
   return (
     <div className="mx-auto w-full max-w-[var(--flow-width)]">
       <PageHeader title="Chapters" description="Try the generated lessons." />
       <div className="mt-6 flex flex-col gap-4">
+        <Card className="gap-3 rounded-2xl p-5 shadow-none">
+          <h2 className="text-lg font-medium">Review</h2>
+          {reviewLoading ? (
+            <Skeleton className="h-8" />
+          ) : reviewError ? (
+            <ErrorCard error={reviewError} onRetry={reloadReview} />
+          ) : review?.available ? (
+            <>
+              <p className="text-sm text-muted-foreground">{review.dueCount} items due</p>
+              <Button variant="indigo" asChild>
+                <Link href="/review/play">Start</Link>
+              </Button>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">Nothing to review yet</p>
+          )}
+        </Card>
         {loading ? (
           <>
             <Skeleton className="h-44 rounded-2xl" />

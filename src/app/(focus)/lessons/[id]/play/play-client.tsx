@@ -72,16 +72,24 @@ export default function LessonPlayClient({ id }: { id: string }) {
 
 type PlayerProps =
   | { id: string; lesson: LessonDetail; chapter?: never; attemptId?: never }
-  | { id?: never; lesson: ChapterExerciseLesson; chapter: true; attemptId: string }
+  | {
+      id?: never
+      lesson: ChapterExerciseLesson
+      chapter: true
+      attemptId: string
+      review?: boolean
+    }
 
 export function ChapterPlayer({
   lesson,
   attemptId,
+  review = false,
 }: {
   lesson: ChapterExerciseLesson
   attemptId: string
+  review?: boolean
 }) {
-  return <LessonPlayer lesson={lesson} chapter attemptId={attemptId} />
+  return <LessonPlayer lesson={lesson} chapter attemptId={attemptId} review={review} />
 }
 
 function LessonPlayer(props: PlayerProps) {
@@ -393,7 +401,9 @@ function LessonPlayer(props: PlayerProps) {
       await attemptSync.current?.flush()
       await api.completeAttempt(attemptId.current, { bestStreak })
       router.push(
-        `/chapters/${encodeURIComponent(chapterMeta!.chapterSlug)}/${chapterMeta!.order}/summary?attemptId=${attemptId.current}`,
+        props.review
+          ? `/review/summary?attemptId=${attemptId.current}`
+          : `/chapters/${encodeURIComponent(chapterMeta!.chapterSlug)}/${chapterMeta!.order}/summary?attemptId=${attemptId.current}`,
       )
     } catch (error) {
       notifyError(describeError(error))

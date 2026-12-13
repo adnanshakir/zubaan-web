@@ -31,12 +31,20 @@ const CORRECTION_LABELS = {
 export default function SummaryClient({
   id,
   chapter,
+  reviewAttemptId,
 }: {
   id?: string
   chapter?: { slug: string; order: number; attemptId?: string; conversationId?: string }
+  reviewAttemptId?: string
 }) {
   const router = useRouter()
   const load = useCallback(async () => {
+    if (reviewAttemptId) {
+      const attempt = await api.attempt(reviewAttemptId)
+      if (attempt.source !== "review" || !attempt.chapterLesson)
+        throw new Error("Review attempt not found")
+      return { conversation: null, lesson: attempt.chapterLesson, attempt }
+    }
     if (chapter) {
       if (chapter.conversationId) {
         const conversation = await api.conversation(chapter.conversationId)
@@ -76,7 +84,7 @@ export default function SummaryClient({
       conversation.attemptId ? api.attempt(conversation.attemptId) : Promise.resolve(null),
     ])
     return { conversation, lesson, attempt }
-  }, [id, chapter])
+  }, [id, chapter, reviewAttemptId])
   const { data, error, loading, reload } = useApi(load)
   const [starting, setStarting] = useState(false)
   const [progressResult, setProgressResult] = useState<
@@ -94,7 +102,8 @@ export default function SummaryClient({
       data.conversation,
     )
     const score = lessonScore(summary.input)
-    if ((!chapter && !data.conversation?.attemptId) || progressSaved.current) return
+    if (reviewAttemptId || (!chapter && !data.conversation?.attemptId) || progressSaved.current)
+      return
     progressSaved.current = true
     setProgressError(false)
     void (
@@ -118,7 +127,7 @@ export default function SummaryClient({
         progressSaved.current = false
         setProgressError(true)
       })
-  }, [data, id, chapter, progressRetry])
+  }, [data, id, chapter, progressRetry, reviewAttemptId])
 
   if (loading) {
     return (
@@ -181,7 +190,7 @@ export default function SummaryClient({
     })) ?? []
   const mistakes = [...exerciseCorrections, ...chatCorrections]
   const missedExercises =
-    chapter && data.attempt && "meta" in data.lesson
+    (chapter || reviewAttemptId) && data.attempt && "meta" in data.lesson
       ? data.attempt.results
           .filter((result) => ["wrong", "missed", "close", "skipped"].includes(result.result))
           .map((result) =>
@@ -222,7 +231,7 @@ export default function SummaryClient({
         <div className="mt-4">
           <ScoreRing score={score} label={scoreLabel(score)} />
         </div>
-        {chapter ? (
+        {reviewAttemptId ? null : chapter ? (
           <ChapterProgressCard
             result={progressResult as ChapterProgressResponse | null}
             error={progressError}
@@ -265,6 +274,19 @@ export default function SummaryClient({
             label="Best streak"
           />
         </div>
+      ) : null}
+
+      {reviewAttemptId && data.attempt?.reviewItems?.length ? (
+        <section className="mt-8">
+          <h2 className="text-lg font-medium">Items reviewed</h2>
+          <ul className="mt-3 space-y-2 text-sm">
+            {data.attempt.reviewItems.map((item) => (
+              <li key={item.itemSlug}>
+                {item.itemSlug}: {item.strengthBefore} → {item.strengthAfter}
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
       <section className="mt-8">
@@ -344,12 +366,14 @@ export default function SummaryClient({
         <Button asChild variant="indigo" className="w-full">
           <Link
             href={
-              chapter
-                ? `/chapters/${encodeURIComponent(chapter.slug)}/${chapter.order}/play`
-                : `/lessons/${lessonId}/play`
+              reviewAttemptId
+                ? "/review/play"
+                : chapter
+                  ? `/chapters/${encodeURIComponent(chapter.slug)}/${chapter.order}/play`
+                  : `/lessons/${lessonId}/play`
             }
           >
-            Practice again
+            {reviewAttemptId ? "Review again" : "Practice again"}
           </Link>
         </Button>
         {data.conversation && !chapter ? (
@@ -363,8 +387,8 @@ export default function SummaryClient({
           </Button>
         ) : null}
         <Button asChild variant="ghost" className="w-full">
-          <Link href={chapter ? "/chapters" : "/lessons"}>
-            Back to {chapter ? "chapters" : "lessons"}
+          <Link href={chapter || reviewAttemptId ? "/chapters" : "/lessons"}>
+            Back to {chapter || reviewAttemptId ? "chapters" : "lessons"}
           </Link>
         </Button>
       </div>

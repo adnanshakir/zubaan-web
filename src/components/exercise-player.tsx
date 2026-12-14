@@ -18,6 +18,7 @@ import {
   streakMilestone,
   type QueueItem,
 } from "@/lib/lesson-player"
+import { useHindiHints } from "@/hooks/use-hindi-hints"
 import { notifyError } from "@/lib/notify"
 import { sentenceById } from "@/lib/lesson-helpers"
 import { DictationExercise } from "@/components/exercises/dictation-exercise"
@@ -60,7 +61,9 @@ export function ChapterPlayer({
   const [lastCorrect, setLastCorrect] = useState<boolean | null>(null)
   const [lastLabel, setLastLabel] = useState<string | undefined>()
   const [results, setResults] = useState<Record<string, boolean>>({})
-  const [showHindiHint, setShowHindiHint] = useState(() => chapterMeta.showHints)
+  const hintsPreference = useHindiHints()
+  const [hintsOverride, setHintsOverride] = useState<boolean | null>(null)
+  const showHindiHint = hintsOverride ?? hintsPreference ?? chapterMeta.showHints
   const [leaving, setLeaving] = useState(false)
   const [starting, setStarting] = useState(false)
   const [streak, setStreak] = useState(0)
@@ -315,7 +318,7 @@ export function ChapterPlayer({
         {leaving ? (
           <div className="flex animate-in items-center justify-between rounded-xl border border-border px-3 py-2 text-sm duration-200 fade-in-0 slide-in-from-top-1">
             <span>Leave this lesson?</span>
-            <Button variant="ghost" size="sm" onClick={() => router.push("/chapters")}>
+            <Button variant="ghost" size="sm" onClick={() => router.push("/home")}>
               Leave
             </Button>
           </div>
@@ -331,7 +334,7 @@ export function ChapterPlayer({
               variant="ghost"
               size="sm"
               aria-pressed={showHindiHint}
-              onClick={() => setShowHindiHint((value) => !value)}
+              onClick={() => setHintsOverride(!showHindiHint)}
             >
               Hindi hints {showHindiHint ? "on" : "off"}
             </Button>

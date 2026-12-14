@@ -336,7 +336,7 @@ export default function ConversationView({ conversation }: ConversationViewProps
               </Link>
             </Button>
             <Button asChild variant="ghost" size="sm">
-              <Link href="/chapters">Back to chapters</Link>
+              <Link href="/home">Back to Home</Link>
             </Button>
           </>
         ) : typing ? (

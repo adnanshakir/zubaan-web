@@ -30,6 +30,10 @@ import type {
   SttResponse,
   TtsRequest,
   TtsResponse,
+  UserProfile,
+  UserProfilePatch,
+  ResetProgressResponse,
+  SetStrengthsResponse,
 } from "./types"
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000"
@@ -147,6 +151,26 @@ export const api = {
     return result
   },
 
+  me: () => request<UserProfile>("/api/users/me"),
+
+  updateProfile: (body: UserProfilePatch) =>
+    request<UserProfile>("/api/users/me", { method: "PATCH", body: JSON.stringify(body) }),
+
+  devStatus: async () => {
+    try {
+      return await request<{ enabled: boolean }>("/api/dev/status")
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return { enabled: false }
+      throw error
+    }
+  },
+
+  resetProgress: () =>
+    request<ResetProgressResponse>("/api/dev/reset-progress", { method: "POST" }),
+
+  setStrengths: (strength: number, ageDays?: number) =>
+    request<SetStrengthsResponse>("/api/dev/set-strengths", post({ strength, ageDays })),
+
   home: () => request<HomeResponse>("/api/home"),
 
   chapters: () => request<ChapterListItem[]>("/api/chapters"),
@@ -186,7 +210,7 @@ export const api = {
     level: PlacementLevelRequest["level"],
     source?: PlacementLevelRequest["source"],
   ) =>
-    request<void>("/api/placement/level", {
+    request<{ level: UserProfile["level"] }>("/api/placement/level", {
       method: "PUT",
       body: JSON.stringify({ level, source }),
     }),

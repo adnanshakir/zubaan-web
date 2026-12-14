@@ -190,6 +190,7 @@ export interface ChapterListItem {
   order: number
   completed: boolean
   testedOut: boolean
+  passedLessons: number
   status: "locked" | "available" | "completed"
   isCurrent: boolean
   skippedBelowStart: boolean
@@ -546,4 +547,41 @@ export interface User {
   }
   createdAt: string
   updatedAt: string
+}
+
+export interface UserProfile {
+  name: string | null
+  nativeLanguage: Language
+  goal: Goal
+  level: Level
+  dailyGoalMinutes: number
+  placement: {
+    measured: Level | null
+    selfReported: Level | null
+    source: "test" | "beginner" | "manual" | null
+  } | null
+  settings: { unlockAll: boolean }
+}
+
+export interface UserProfilePatch {
+  name?: string
+  nativeLanguage?: "hi"
+  goal?: Goal
+  dailyGoalMinutes?: number
+  settings?: { unlockAll?: boolean }
+}
+
+export interface ResetProgressResponse {
+  deleted: {
+    chapterProgress: number
+    learnerItems: number
+    attempts: number
+    conversations: number
+  }
+}
+
+export interface SetStrengthsResponse {
+  itemCount: number
+  strength: number
+  lastSeenAt: string
 }

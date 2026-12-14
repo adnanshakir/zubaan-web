@@ -1,5 +1,7 @@
-import ChaptersClient from "./chapters-client"
+import { redirect } from "next/navigation"
+
+export const instant = false
 
 export default function ChaptersPage() {
-  return <ChaptersClient />
+  redirect("/home")
 }

@@ -23,7 +23,7 @@ export default function ReviewPlayClient() {
         <Card className="rounded-2xl p-5 shadow-none">
           <h1 className="text-xl font-semibold">Nothing to review yet</h1>
           <Button asChild variant="indigo">
-            <Link href="/chapters">Back to chapters</Link>
+            <Link href="/home">Back to Home</Link>
           </Button>
         </Card>
       </div>

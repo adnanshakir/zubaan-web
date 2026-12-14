@@ -83,7 +83,7 @@ function ChallengeStart({ slug, order, title }: { slug: string; order: number; t
           Start challenge
         </Button>
         <Button variant="ghost" asChild>
-          <Link href="/chapters">Back to chapters</Link>
+          <Link href="/home">Back to Home</Link>
         </Button>
       </Card>
     </main>

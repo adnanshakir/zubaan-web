@@ -331,7 +331,7 @@ export default function SummaryClient({
           </Link>
         </Button>
         <Button asChild variant="ghost" className="w-full">
-          <Link href="/chapters">Back to chapters</Link>
+          <Link href="/home">Back to Home</Link>
         </Button>
       </div>
     </div>

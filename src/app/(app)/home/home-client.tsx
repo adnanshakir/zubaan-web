@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { CheckIcon, LockKeyholeIcon } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { ErrorCard } from "@/components/error-card"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -11,12 +11,12 @@ import { api } from "@/lib/api/client"
 import type { ChapterLessonRole, ChapterListItem, Level } from "@/lib/api/types"
 import { cn } from "@/lib/utils"
 
-const LEVELS: Record<Level, string> = {
-  beginner: "Beginner ? A1",
-  elementary: "Elementary ? A2",
-  intermediate: "Intermediate ? B1",
-  advanced: "Advanced ? B2",
-}
+const LEVELS = {
+  beginner: { label: "Beginner", band: "A1" },
+  elementary: { label: "Elementary", band: "A2" },
+  intermediate: { label: "Intermediate", band: "B1" },
+  advanced: { label: "Advanced", band: "B2" },
+} satisfies Record<Level, { label: string; band: string }>
 
 const ROLES: Record<ChapterLessonRole, string> = {
   meet: "Meet",
@@ -87,7 +87,7 @@ export default function HomeClient() {
             id={`level-${level}`}
             className="border-b border-border pb-2 text-xs text-muted-foreground"
           >
-            {LEVELS[level]}
+            {LEVELS[level].label} &middot; {LEVELS[level].band}
           </h2>
           <ol className="mt-5">
             {nodes.map(({ chapter, number }) => (
@@ -121,6 +121,16 @@ function ChapterNode({
 }) {
   const panelId = `chapter-${chapter.slug}-lessons`
   const locked = chapter.status === "locked"
+  const panelRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!expanded) return
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    panelRef.current?.scrollIntoView({
+      behavior: reducedMotion ? "instant" : "smooth",
+      block: "nearest",
+    })
+  }, [expanded])
 
   return (
     <>
@@ -161,9 +171,7 @@ function ChapterNode({
                         ? "stroke-violet-400"
                         : lesson.status === "locked"
                           ? "stroke-muted"
-                          : chapter.isCurrent
-                            ? "stroke-violet-400/80"
-                            : "stroke-muted-foreground",
+                          : "stroke-violet-300",
                     )}
                   />
                   {lesson.status === "available" ? (
@@ -193,50 +201,59 @@ function ChapterNode({
           {chapter.title}
         </span>
         {chapter.skippedBelowStart ? (
-          <span className="text-xs text-muted-foreground">Open for practice</span>
+          <span className="text-xs text-muted-foreground">Skipped</span>
         ) : null}
       </button>
 
-      <div id={panelId} hidden={!expanded} className="mt-3 rounded-xl border border-border px-3">
+      <div
+        ref={panelRef}
+        id={panelId}
+        hidden={!expanded}
+        className="mt-3 scroll-mt-6 scroll-mb-[var(--app-content-bottom-space)] rounded-xl border border-border px-3"
+      >
         <ol className="divide-y divide-border">
-          {chapter.lessons.map((lesson) => (
-            <li key={lesson.order} className="flex items-center justify-between gap-3 py-3">
-              <div>
-                <p className="text-sm font-medium">
-                  {ROLES[lesson.role]}{" "}
-                  <span className="font-normal text-muted-foreground">? {lesson.title}</span>
-                </p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {STATUS[lesson.status]}
-                  {lesson.bestScore !== null ? ` ? Best ${lesson.bestScore}%` : ""}
-                </p>
-                {lesson.role === "challenge" ? (
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    Pass with a high score to test out of this chapter.
+          {chapter.lessons.map((lesson) => {
+            const action = lesson.status === "completed" ? "Practice again" : "Start"
+            return (
+              <li key={lesson.order} className="flex items-center justify-between gap-3 py-3">
+                <div>
+                  <p className="text-sm font-medium">
+                    {ROLES[lesson.role]}{" "}
+                    <span className="font-normal text-muted-foreground">
+                      &middot; {lesson.title}
+                    </span>
                   </p>
-                ) : null}
-              </div>
-              {lesson.status === "locked" ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled
-                  aria-label={`Start ${ROLES[lesson.role]}`}
-                >
-                  Start
-                </Button>
-              ) : (
-                <Button asChild size="sm" variant="indigo">
-                  <Link
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {STATUS[lesson.status]}
+                    {lesson.bestScore !== null ? <> &middot; Best {lesson.bestScore}%</> : null}
+                  </p>
+                </div>
+                {lesson.status === "locked" ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled
                     aria-label={`Start ${ROLES[lesson.role]}`}
-                    href={`/chapters/${encodeURIComponent(chapter.slug)}/${lesson.order}/play`}
                   >
                     Start
-                  </Link>
-                </Button>
-              )}
-            </li>
-          ))}
+                  </Button>
+                ) : (
+                  <Button
+                    asChild
+                    size="sm"
+                    variant={lesson.status === "available" ? "indigo" : "outline"}
+                  >
+                    <Link
+                      aria-label={`${action}: ${ROLES[lesson.role]}`}
+                      href={`/chapters/${encodeURIComponent(chapter.slug)}/${lesson.order}/play`}
+                    >
+                      {action}
+                    </Link>
+                  </Button>
+                )}
+              </li>
+            )
+          })}
         </ol>
       </div>
     </>

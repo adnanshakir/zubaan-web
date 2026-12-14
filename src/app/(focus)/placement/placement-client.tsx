@@ -10,7 +10,7 @@ import type {
   PlacementResponse,
   PlacementResultResponse,
 } from "@/lib/api/types"
-import { api, describeError, getNativeLanguage } from "@/lib/api/client"
+import { api, describeError } from "@/lib/api/client"
 import { haptic } from "@/lib/haptics"
 import { notifyError } from "@/lib/notify"
 import { sfx } from "@/lib/sfx"
@@ -70,7 +70,7 @@ function SkipButton({
 }
 
 export default function PlacementClient() {
-  const load = useCallback(() => api.placement(getNativeLanguage() ?? undefined), [])
+  const load = useCallback(() => api.placement(), [])
   const { data, error, loading, reload } = useApi(load)
   const [phase, setPhase] = useState<Phase>("intro")
   const [answers, setAnswers] = useState<Answer[]>([])

@@ -223,7 +223,7 @@ function ProfileDetails({ initial, devEnabled }: { initial: UserProfile; devEnab
               onClick={() => {
                 if (
                   !window.confirm(
-                    "Reset this learner?s chapter progress, review memory, attempts and conversations?",
+                    "Reset this learner\u2019s chapter progress, review memory, attempts and conversations?",
                   )
                 )
                   return
@@ -254,7 +254,7 @@ function ProfileDetails({ initial, devEnabled }: { initial: UserProfile; devEnab
       ) : null}
 
       <p role="status" className="text-sm text-muted-foreground">
-        {pending ? "Working?" : status}
+        {pending ? "Working\u2026" : status}
       </p>
       {error ? (
         <p role="alert" className="text-sm text-rose-300">
@@ -327,7 +327,7 @@ function SampleActivity({ name }: { name: string | null }) {
         <div>
           <p className="font-medium">{name || "Learner"}</p>
           <p className="text-xs text-muted-foreground">
-            Sample join date ? <time dateTime="2026-09-21">21 September 2026</time>
+            Sample join date &middot; <time dateTime="2026-09-21">21 September 2026</time>
           </p>
         </div>
       </div>

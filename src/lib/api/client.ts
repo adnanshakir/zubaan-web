@@ -17,7 +17,6 @@ import type {
   ReviewResponse,
   ReviewAttemptResponse,
   HomeResponse,
-  Language,
   LessonAttemptResponse,
   OnboardingRequest,
   OnboardingResponse,
@@ -61,11 +60,6 @@ export function clearUserId(): void {
   window.localStorage.removeItem(USER_ID_KEY)
   window.localStorage.removeItem(NATIVE_LANGUAGE_KEY)
   notifySessionChange()
-}
-
-export function getNativeLanguage(): Language | null {
-  if (typeof window === "undefined") return null
-  return window.localStorage.getItem(NATIVE_LANGUAGE_KEY) as Language | null
 }
 
 // ---- Errors ----
@@ -146,7 +140,6 @@ export const api = {
   /** Creates the user and stores the returned userId for later calls. */
   onboard: async (body: OnboardingRequest): Promise<OnboardingResponse> => {
     const result = await request<OnboardingResponse>("/api/onboarding", post(body), false)
-    window.localStorage.setItem(NATIVE_LANGUAGE_KEY, result.user.nativeLanguage)
     setUserId(result.userId)
     return result
   },

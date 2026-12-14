@@ -222,6 +222,7 @@ export function useWavRecorder({ onRecorded, onError }: UseWavRecorderOptions) {
         try {
           const { wav } = await blobToWav(blob)
           const { durationSec, peak } = await getPcmStats(wav)
+          if (!mountedRef.current || session !== sessionRef.current) return
           if (durationSec < MIN_RECORD_SECONDS) {
             callbacksRef.current.onError("That was too short. Hold the mic a little longer.")
           } else if (peak < MIN_PEAK) {
@@ -232,11 +233,12 @@ export function useWavRecorder({ onRecorded, onError }: UseWavRecorderOptions) {
             callbacksRef.current.onRecorded(wav)
           }
         } catch {
-          callbacksRef.current.onError("Couldn't process that recording. Try again.")
+          if (mountedRef.current && session === sessionRef.current) {
+            callbacksRef.current.onError("Couldn't process that recording. Try again.")
+          }
         } finally {
-          setStatus("idle")
-          if (mountedRef.current && session === sessionRef.current && !document.hidden) {
-            void prepare().catch(() => {})
+          if (mountedRef.current && session === sessionRef.current) {
+            setStatus("idle")
           }
         }
       }
@@ -259,10 +261,6 @@ export function useWavRecorder({ onRecorded, onError }: UseWavRecorderOptions) {
       callbacksRef.current.onError(describeMicError(error))
     }
   }, [prepare, releaseMic, startMeter, status, stop])
-
-  useEffect(() => {
-    if (!document.hidden) void prepare().catch(() => {})
-  }, [prepare])
 
   useEffect(() => {
     const onVisibilityChange = () => {

@@ -48,10 +48,12 @@ export default function HomeClient() {
   }
 
   const { home, chapters } = data
-  const groups = Map.groupBy(
-    chapters.map((chapter, index) => ({ chapter, number: index + 1 })),
-    ({ chapter }) => chapter.level,
-  )
+  const groups = new Map<Level, { chapter: ChapterListItem; number: number }[]>()
+  chapters.forEach((chapter, index) => {
+    const nodes = groups.get(chapter.level) ?? []
+    nodes.push({ chapter, number: index + 1 })
+    groups.set(chapter.level, nodes)
+  })
 
   return (
     <div className="space-y-6">

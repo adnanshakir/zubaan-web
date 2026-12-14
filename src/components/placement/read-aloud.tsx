@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { CheckIcon, MicIcon, SquareIcon } from "lucide-react"
 import { api, describeError } from "@/lib/api/client"
 import { haptic } from "@/lib/haptics"
@@ -24,7 +24,14 @@ interface ReadAloudProps {
 export function ReadAloud({ item, lang = "hi", paused = false, onResult }: ReadAloudProps) {
   const [recorded, setRecorded] = useState(false)
   const [checking, setChecking] = useState(false)
+  const [previousPaused, setPreviousPaused] = useState(paused)
   const mountedRef = useRef(true)
+  const checkSessionRef = useRef(0)
+
+  if (paused !== previousPaused) {
+    setPreviousPaused(paused)
+    if (paused) setChecking(false)
+  }
 
   useEffect(() => {
     mountedRef.current = true
@@ -34,10 +41,12 @@ export function ReadAloud({ item, lang = "hi", paused = false, onResult }: ReadA
   }, [])
 
   async function check(wav: Blob) {
+    const checkSession = ++checkSessionRef.current
+    const isCurrentCheck = () => mountedRef.current && checkSession === checkSessionRef.current
     setChecking(true)
     try {
       const result = await api.stt(wav, { language: "en-IN" })
-      if (!mountedRef.current) return
+      if (!isCurrentCheck()) return
       if (isNonLatin(result.text)) {
         notifyError("We couldn't read that as English. Try again, a little slower.")
         return
@@ -45,9 +54,9 @@ export function ReadAloud({ item, lang = "hi", paused = false, onResult }: ReadA
       setRecorded(true)
       onResult({ passed: matchSpeech(item.text, result.text).verdict !== "missed" })
     } catch (error) {
-      if (mountedRef.current) notifyError(describeError(error))
+      if (isCurrentCheck()) notifyError(describeError(error))
     } finally {
-      if (mountedRef.current) setChecking(false)
+      if (isCurrentCheck()) setChecking(false)
     }
   }
 
@@ -59,8 +68,11 @@ export function ReadAloud({ item, lang = "hi", paused = false, onResult }: ReadA
   })
 
   const { cancel } = recorder
-  useEffect(() => {
-    if (paused) cancel()
+  useLayoutEffect(() => {
+    if (paused) {
+      checkSessionRef.current += 1
+      cancel()
+    }
   }, [paused, cancel])
 
   function toggleRecording() {

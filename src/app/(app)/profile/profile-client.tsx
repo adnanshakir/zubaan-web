@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useApi } from "@/hooks/use-api"
-import { setHindiHints, useHindiHints } from "@/hooks/use-hindi-hints"
+import { DEFAULT_HINDI_HINTS, setHindiHints, useHindiHints } from "@/hooks/use-hindi-hints"
 import { api, clearUserId, describeError } from "@/lib/api/client"
 import type { Goal, Level, UserProfile } from "@/lib/api/types"
 import { isSoundEnabled, setSoundEnabled, subscribeSound } from "@/lib/haptics"
@@ -36,11 +36,18 @@ function ProfileDetails({ initial, devEnabled }: { initial: UserProfile; devEnab
   const [goal, setGoal] = useState(initial.goal)
   const [dailyGoal, setDailyGoal] = useState(String(initial.dailyGoalMinutes))
   const [level, setLevel] = useState(initial.level)
+  const [previousInitialLevel, setPreviousInitialLevel] = useState(initial.level)
   const [pending, setPending] = useState(false)
   const [status, setStatus] = useState("")
   const [error, setError] = useState("")
   const sound = useSyncExternalStore(subscribeSound, isSoundEnabled, () => false)
-  const hindiHints = useHindiHints() ?? profile.level === "beginner"
+  const hindiHints = useHindiHints() ?? DEFAULT_HINDI_HINTS
+
+  if (initial.level !== previousInitialLevel) {
+    setPreviousInitialLevel(initial.level)
+    setLevel(initial.level)
+    setProfile((current) => ({ ...current, level: initial.level }))
+  }
 
   async function run(action: () => Promise<string>) {
     setPending(true)

@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { LightbulbIcon, PlayIcon, SquareIcon } from "lucide-react"
-import { useHindiHints } from "@/hooks/use-hindi-hints"
+import { DEFAULT_HINDI_HINTS, useHindiHints } from "@/hooks/use-hindi-hints"
 import { usePhrasePlayer } from "@/hooks/use-phrase-player"
 import { haptic } from "@/lib/haptics"
 import { Button } from "@/components/ui/button"
@@ -16,7 +16,7 @@ interface HintPanelProps {
 
 export function HintPanel({ hint, sentence, revealed, turnKey }: HintPanelProps) {
   const [expanded, setExpanded] = useState(revealed)
-  const showHindi = useHindiHints() ?? true
+  const showHindi = useHindiHints() ?? DEFAULT_HINDI_HINTS
   const player = usePhrasePlayer()
   const playing = player.active?.id === "conversation-hint"
 

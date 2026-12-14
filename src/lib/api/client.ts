@@ -18,11 +18,7 @@ import type {
   ReviewAttemptResponse,
   HomeResponse,
   Language,
-  LessonCategory,
-  LessonDetail,
-  LessonListItem,
   LessonAttemptResponse,
-  Level,
   OnboardingRequest,
   OnboardingResponse,
   PlacementLevelRequest,
@@ -32,7 +28,6 @@ import type {
   SttLanguageCode,
   SttMode,
   SttResponse,
-  LessonProgressResponse,
   TtsRequest,
   TtsResponse,
 } from "./types"
@@ -196,28 +191,13 @@ export const api = {
       body: JSON.stringify({ level, source }),
     }),
 
-  lessons: (filter: { category?: LessonCategory; level?: Level; lang?: string } = {}) =>
-    request<LessonListItem[]>(withQuery("/api/lessons", filter)),
-
-  lesson: (id: string, lang?: string) =>
-    request<LessonDetail>(withQuery(`/api/lessons/${id}`, { lang })),
-
-  startAttempt: (lessonId: string) =>
-    request<{ attemptId: string }>(`/api/lessons/${lessonId}/attempts`, { method: "POST" }),
-
   recordResult: (attemptId: string, body: AttemptResultRequest) =>
     request<void>(`/api/attempts/${attemptId}/results`, post(body)),
 
   completeAttempt: (attemptId: string, body: AttemptCompleteRequest) =>
     request<LessonAttemptResponse>(`/api/attempts/${attemptId}/complete`, post(body)),
 
-  saveProgress: (lessonId: string, body: { score: number; conversationId: string }) =>
-    request<LessonProgressResponse>(`/api/lessons/${lessonId}/progress`, post(body)),
-
   attempt: (attemptId: string) => request<LessonAttemptResponse>(`/api/attempts/${attemptId}`),
-
-  startConversation: (lessonId: string, options: { attemptId?: string } = {}) =>
-    request<ConversationStartResponse>("/api/conversations", post({ lessonId, ...options })),
 
   takeTurn: (conversationId: string, text: string) =>
     request<ConversationTurnResponse>(`/api/conversations/${conversationId}/turns`, post({ text })),

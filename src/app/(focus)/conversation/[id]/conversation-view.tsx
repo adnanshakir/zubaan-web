@@ -17,12 +17,7 @@ import { api, audioSrc, describeError } from "@/lib/api/client"
 import { haptic } from "@/lib/haptics"
 import { notifyError } from "@/lib/notify"
 import { isNonLatin } from "@/lib/text"
-import type {
-  ConversationGetResponse,
-  ConversationMessage,
-  ChatTurn,
-  LessonDetail,
-} from "@/lib/api/types"
+import type { ConversationGetResponse, ConversationMessage, ChatTurn } from "@/lib/api/types"
 import { turnSentence } from "@/lib/lesson-helpers"
 import { useAudioPlayer } from "@/hooks/use-audio-player"
 import { useWavRecorder } from "@/hooks/use-wav-recorder"
@@ -48,11 +43,12 @@ type Phase = "idle" | "transcribing" | "thinking"
 
 interface ConversationViewProps {
   conversation: ConversationGetResponse
-  lesson: LessonDetail
 }
 
-export default function ConversationView({ conversation, lesson }: ConversationViewProps) {
-  const chat = lesson.chat
+export default function ConversationView({ conversation }: ConversationViewProps) {
+  const { lesson, chapterSlug, lessonOrder, conversationId } = conversation
+  const { chat } = lesson
+  const chapterLessonPath = `/chapters/${encodeURIComponent(chapterSlug)}/${lessonOrder}`
   const initialMessages = conversation.messages.map((message, index) => ({
     key: `m-${index}`,
     role: message.role,
@@ -240,7 +236,7 @@ export default function ConversationView({ conversation, lesson }: ConversationV
     <div className="mx-auto flex h-dvh w-full max-w-md flex-col">
       <header className="flex shrink-0 items-center gap-2 px-5 pt-4 pb-2">
         <Button asChild variant="ghost" size="icon" aria-label="Back to lesson">
-          <Link href={`/lessons/${conversation.lessonId}`}>
+          <Link href={`${chapterLessonPath}/play`}>
             <ChevronLeftIcon />
           </Link>
         </Button>
@@ -335,20 +331,12 @@ export default function ConversationView({ conversation, lesson }: ConversationV
         {ended ? (
           <>
             <Button asChild variant="indigo" className="w-full">
-              <Link
-                href={
-                  conversation.chapterSlug && conversation.lessonOrder && conversation.attemptId
-                    ? `/chapters/${encodeURIComponent(conversation.chapterSlug)}/${conversation.lessonOrder}/summary?conversationId=${conversation.conversationId}`
-                    : `/conversation/${conversation.conversationId}/summary`
-                }
-              >
+              <Link href={`${chapterLessonPath}/summary?conversationId=${conversationId}`}>
                 See summary
               </Link>
             </Button>
             <Button asChild variant="ghost" size="sm">
-              <Link href={conversation.chapterSlug ? "/chapters" : "/lessons"}>
-                Back to {conversation.chapterSlug ? "chapters" : "lessons"}
-              </Link>
+              <Link href="/chapters">Back to chapters</Link>
             </Button>
           </>
         ) : typing ? (

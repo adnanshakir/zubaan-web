@@ -1,4 +1,4 @@
-import SummaryClient from "@/app/(focus)/conversation/[id]/summary/summary-client"
+import SummaryClient from "@/components/learning-summary"
 
 export default async function Page({
   params,

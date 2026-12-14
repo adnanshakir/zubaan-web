@@ -1,12 +1,8 @@
-// Generated from the backend API reference (section 4.6) by scripts/split-api-doc.mjs.
-// Do not edit by hand: update the backend doc, copy it here and re-run the script.
-
 // ── Enums ──────────────────────────────────────────────────
 
 export type Language = "hi" | "ta" | "te" | "mr" | "bn" | "kn" | "ml" | "gu" | "pa" | "or"
 export type Level = "beginner" | "elementary" | "intermediate" | "advanced"
 export type Goal = "daily_conversation" | "work" | "interviews" | "travel" | "confidence"
-export type LessonCategory = "daily" | "work" | "career" | "travel"
 export type TtsLanguage = "en-IN" | "hi-IN" | "ta-IN" | "te-IN"
 export type TtsProviderName = "kokoro" | "sarvam"
 export type SttMode = "transcribe" | "verbatim" | "codemix" | "translit"
@@ -51,11 +47,6 @@ export interface OnboardingRequest {
   name?: string // max 50 chars
 }
 
-export interface ConversationStartRequest {
-  lessonId: string
-  attemptId?: string
-}
-
 export interface AttemptResultRequest {
   exerciseId: string
   result: LessonAttemptResultType
@@ -91,7 +82,6 @@ export interface SttRequest {
 export interface OnboardingResponse {
   userId: string
   user: User
-  recommendedLesson: LessonListItem | null
   recommendedChapterLesson: RecommendedChapterLesson | null
 }
 
@@ -105,9 +95,6 @@ export interface RecommendedChapterLesson {
 
 export interface HomeResponse {
   greetingName: string
-  recommendedLesson: LessonListItem | null
-  pathProgress: { completed: number; total: number }
-  allCompleted: boolean
   placementDone: boolean
   recommendedChapterLesson: RecommendedChapterLesson | null
   chapterPath: {
@@ -191,36 +178,6 @@ export interface PlacementResultResponse {
 export interface PlacementLevelRequest {
   level: Level
   source?: "test" | "beginner" | "manual"
-}
-
-export interface LessonListItem {
-  id: string
-  slug: string
-  title: string
-  category: LessonCategory
-  level: Level
-  objective: string
-  estimatedMinutes: number
-  sentenceCount: number
-  exerciseCount: number
-  unit: string
-  order: number
-  canDo: string
-  progress: {
-    status: "locked" | "available" | "completed"
-    bestScore: number | null
-    attempts: number
-    unlockAfter: { id: string; title: string } | null
-  }
-  isCurrent: boolean
-}
-
-export interface LessonDetail extends LessonListItem {
-  focus: string
-  lang: string
-  sentences: Sentence[]
-  stages: Stage[]
-  chat: Chat
 }
 
 export type ChapterLessonRole = "meet" | "build" | "speak" | "challenge"
@@ -308,18 +265,6 @@ export interface ReviewAttemptResponse {
     difficulty: number
     itemSlugs: string[]
   }>
-}
-
-export interface LessonProgressResponse {
-  lessonId: string
-  bestScore: number
-  attempts: number
-  passed: boolean
-  newlyPassed: boolean
-  passScore: number
-  nextLessonId: string | null
-  completedCount: number
-  total: number
 }
 
 export interface Sentence {
@@ -479,8 +424,15 @@ export interface ConversationGetResponse {
   endedAt?: string // ISO 8601; present once completed
   durationSec?: number // present once completed
   feedback: ConversationFeedback | null
-  chapterSlug?: string
-  lessonOrder?: number
+  chapterSlug: string
+  lessonOrder: number
+  lesson: ChallengeScript
+}
+
+export interface ChallengeScript {
+  title: string
+  chat: Chat
+  sentences: Array<Pick<Sentence, "id" | "text">>
 }
 
 export interface ConversationMessage {
@@ -504,7 +456,7 @@ export interface LessonAttemptResponse {
   chapterSlug?: string
   lessonOrder?: number
   role?: ChapterLessonRole
-  chapterLesson?: ChapterExerciseLesson
+  chapterLesson?: ChapterLesson
   startedAt: string
   completedAt: string | null
   bestStreak: number

@@ -1,15 +1,9 @@
 "use client"
 
-import Link from "next/link"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 import { CheckIcon, FlameIcon, XIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
-import type {
-  AttemptResultRequest,
-  ChapterExerciseLesson,
-  Exercise,
-  LessonDetail,
-} from "@/lib/api/types"
+import type { AttemptResultRequest, ChapterExerciseLesson, Exercise } from "@/lib/api/types"
 import { api, describeError } from "@/lib/api/client"
 import { haptic } from "@/lib/haptics"
 import { sfx } from "@/lib/sfx"
@@ -26,8 +20,6 @@ import {
 } from "@/lib/lesson-player"
 import { notifyError } from "@/lib/notify"
 import { sentenceById } from "@/lib/lesson-helpers"
-import { useApi } from "@/hooks/use-api"
-import { ErrorCard } from "@/components/error-card"
 import { DictationExercise } from "@/components/exercises/dictation-exercise"
 import { GapExercise } from "@/components/exercises/gap-exercise"
 import { ListenPickExercise } from "@/components/exercises/listen-pick-exercise"
@@ -39,46 +31,12 @@ import { SpeakExercise } from "@/components/exercises/speak-exercise"
 import { TypeGapExercise } from "@/components/exercises/type-gap-exercise"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 
 type Phase = "intro" | "exercise" | "review" | "stage-done" | "ready"
 type Answer = string | string[] | null
 
 const praise = ["Nice!", "Correct!", "Well done!", "Exactly right"]
-
-export default function LessonPlayClient({ id }: { id: string }) {
-  const load = useCallback(() => api.lesson(id), [id])
-  const { data: lesson, error, loading, reload } = useApi(load)
-
-  if (loading) {
-    return (
-      <div className="mx-auto flex min-h-dvh max-w-md flex-col gap-5 px-5 py-6">
-        <Skeleton className="h-8 w-full" />
-        <Skeleton className="h-32 rounded-2xl" />
-        <Skeleton className="h-48 rounded-2xl" />
-      </div>
-    )
-  }
-  if (error) {
-    return (
-      <div className="mx-auto flex min-h-dvh max-w-md items-center px-5">
-        <ErrorCard error={error} onRetry={reload} />
-      </div>
-    )
-  }
-  return lesson ? <LessonPlayer id={id} lesson={lesson} /> : null
-}
-
-type PlayerProps =
-  | { id: string; lesson: LessonDetail; chapter?: never; attemptId?: never }
-  | {
-      id?: never
-      lesson: ChapterExerciseLesson
-      chapter: true
-      attemptId: string
-      review?: boolean
-    }
 
 export function ChapterPlayer({
   lesson,
@@ -89,14 +47,7 @@ export function ChapterPlayer({
   attemptId: string
   review?: boolean
 }) {
-  return <LessonPlayer lesson={lesson} chapter attemptId={attemptId} review={review} />
-}
-
-function LessonPlayer(props: PlayerProps) {
-  const { lesson } = props
-  const isChapter = props.chapter === true
-  const chapterMeta = isChapter ? props.lesson.meta : null
-  const id = props.id ?? ""
+  const chapterMeta = lesson.meta
   const router = useRouter()
   const [phase, setPhase] = useState<Phase>("intro")
   const [stageIndex, setStageIndex] = useState(0)
@@ -109,7 +60,7 @@ function LessonPlayer(props: PlayerProps) {
   const [lastCorrect, setLastCorrect] = useState<boolean | null>(null)
   const [lastLabel, setLastLabel] = useState<string | undefined>()
   const [results, setResults] = useState<Record<string, boolean>>({})
-  const [showHindiHint, setShowHindiHint] = useState(() => chapterMeta?.showHints ?? true)
+  const [showHindiHint, setShowHindiHint] = useState(() => chapterMeta.showHints)
   const [leaving, setLeaving] = useState(false)
   const [starting, setStarting] = useState(false)
   const [streak, setStreak] = useState(0)
@@ -118,47 +69,7 @@ function LessonPlayer(props: PlayerProps) {
   const [lastStreakEnded, setLastStreakEnded] = useState<number | null>(null)
   const skipRequested = useRef(false)
   const milestoneTimeout = useRef<number | null>(null)
-  const attemptId = useRef<string | null>(null)
-  const attemptCompleted = useRef(false)
-  const pendingAttempt = useRef<Promise<string> | null>(null)
-  const attemptSync = useRef<ReturnType<typeof createAttemptSync> | null>(null)
-  const chapterAttemptId = isChapter ? props.attemptId : null
-
-  useEffect(() => {
-    if (chapterAttemptId) {
-      attemptId.current = chapterAttemptId
-      attemptSync.current = createAttemptSync(chapterAttemptId)
-    }
-  }, [chapterAttemptId])
-
-  useEffect(() => {
-    if (!isChapter && "progress" in lesson && lesson.progress.status === "locked") {
-      router.replace(`/lessons/${id}`)
-    }
-  }, [id, isChapter, lesson, router])
-
-  useEffect(() => {
-    if (isChapter) return
-    let active = true
-    const creation = api.startAttempt(id).then((result) => {
-      if (active) {
-        attemptId.current = result.attemptId
-      }
-      return result.attemptId
-    })
-    pendingAttempt.current = creation
-    attemptSync.current = createAttemptSync(creation)
-    void creation.catch(() => {
-      console.warn("Could not start lesson attempt")
-      if (pendingAttempt.current === creation) {
-        pendingAttempt.current = null
-        attemptSync.current = null
-      }
-    })
-    return () => {
-      active = false
-    }
-  }, [id, isChapter])
+  const [attemptSync] = useState(() => createAttemptSync(attemptId))
 
   const stage = lesson.stages[stageIndex]
   const item = plan.queue[0]
@@ -166,7 +77,7 @@ function LessonPlayer(props: PlayerProps) {
   const currentExerciseIndex = current
     ? lesson.stages.flatMap((currentStage) => currentStage.exercises).indexOf(current)
     : -1
-  const currentPick = chapterMeta?.picks[currentExerciseIndex]
+  const currentPick = chapterMeta.picks[currentExerciseIndex]
   const totalExercises = lesson.stages.reduce(
     (total, currentStage) => total + currentStage.exercises.length,
     0,
@@ -183,16 +94,18 @@ function LessonPlayer(props: PlayerProps) {
     )
   }, [results, stage])
 
+  const onExerciseKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== "Enter") return
+    if (checked) continueExercise()
+    else if (canCheck(current, answer)) checkAnswer()
+  })
+
   useEffect(() => {
     if (phase !== "exercise") return
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Enter") return
-      if (checked) continueExercise()
-      else if (canCheck(current, answer)) checkAnswer()
-    }
+    const onKeyDown = (event: KeyboardEvent) => onExerciseKeyDown(event)
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [answer, checked, current, phase, checkAnswer, continueExercise])
+  }, [phase])
 
   function startStage() {
     setPlan({ queue: buildQueue(stage?.exercises ?? []), review: [] })
@@ -218,7 +131,7 @@ function LessonPlayer(props: PlayerProps) {
     if (!item.retried) {
       setResults((previous) => ({
         ...previous,
-        [item.exercise.id]: isChapter && skipFeedback ? false : correct,
+        [item.exercise.id]: !skipFeedback && correct,
       }))
       const nextStreak = streakAfter(
         streak,
@@ -267,7 +180,7 @@ function LessonPlayer(props: PlayerProps) {
         : {}),
       ...(item.retried ? { retry: true } : {}),
     }
-    attemptSync.current?.record(payload)
+    attemptSync.record(payload)
     if (skipFeedback) {
       continueExercise(correct)
       return
@@ -342,68 +255,15 @@ function LessonPlayer(props: PlayerProps) {
     setPhase("intro")
   }
 
-  async function startConversation() {
-    if (isChapter) return
-    setStarting(true)
-    try {
-      if (!pendingAttempt.current) {
-        const creation = api.startAttempt(id).then((result) => {
-          attemptId.current = result.attemptId
-          attemptSync.current = createAttemptSync(result.attemptId)
-          return result.attemptId
-        })
-        pendingAttempt.current = creation
-        attemptSync.current = createAttemptSync(creation)
-        void creation.catch(() => {
-          console.warn("Could not start lesson attempt")
-          if (pendingAttempt.current === creation) {
-            pendingAttempt.current = null
-            attemptSync.current = null
-          }
-        })
-      }
-      let attemptFailed = !attemptSync.current
-      try {
-        await Promise.race([
-          attemptSync.current?.flush(),
-          new Promise<never>((_, reject) =>
-            window.setTimeout(() => reject(new Error("Attempt sync timed out")), 3000),
-          ),
-        ])
-      } catch (error) {
-        attemptFailed = true
-        console.warn("Could not sync lesson attempt", error)
-      }
-      if (!attemptFailed && attemptId.current && !attemptCompleted.current) {
-        try {
-          await api.completeAttempt(attemptId.current, { bestStreak })
-          attemptCompleted.current = true
-        } catch (error) {
-          attemptFailed = true
-          console.warn("Could not complete lesson attempt", error)
-        }
-      }
-      const result = await api.startConversation(
-        id,
-        !attemptFailed && attemptId.current ? { attemptId: attemptId.current } : {},
-      )
-      router.push(`/conversation/${result.conversationId}`)
-    } catch (error) {
-      notifyError(describeError(error))
-      setStarting(false)
-    }
-  }
-
   async function finishChapter() {
-    if (!isChapter || !attemptId.current) return
     setStarting(true)
     try {
-      await attemptSync.current?.flush()
-      await api.completeAttempt(attemptId.current, { bestStreak })
+      await attemptSync.flush()
+      await api.completeAttempt(attemptId, { bestStreak })
       router.push(
-        props.review
-          ? `/review/summary?attemptId=${attemptId.current}`
-          : `/chapters/${encodeURIComponent(chapterMeta!.chapterSlug)}/${chapterMeta!.order}/summary?attemptId=${attemptId.current}`,
+        review
+          ? `/review/summary?attemptId=${attemptId}`
+          : `/chapters/${encodeURIComponent(chapterMeta.chapterSlug)}/${chapterMeta.order}/summary?attemptId=${attemptId}`,
       )
     } catch (error) {
       notifyError(describeError(error))
@@ -424,7 +284,7 @@ function LessonPlayer(props: PlayerProps) {
           <Button
             variant="ghost"
             size="icon"
-            aria-label={isChapter ? "Leave chapter lesson" : "Leave lesson"}
+            aria-label="Leave chapter lesson"
             onClick={() => setLeaving((value) => !value)}
           >
             <XIcon />
@@ -455,49 +315,43 @@ function LessonPlayer(props: PlayerProps) {
         {leaving ? (
           <div className="flex animate-in items-center justify-between rounded-xl border border-border px-3 py-2 text-sm duration-200 fade-in-0 slide-in-from-top-1">
             <span>Leave this lesson?</span>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => router.push(isChapter ? "/chapters" : `/lessons/${id}`)}
-            >
+            <Button variant="ghost" size="sm" onClick={() => router.push("/chapters")}>
               Leave
             </Button>
           </div>
         ) : null}
         {stage ? <p className="text-xs text-muted-foreground">{stage.title}</p> : null}
-        {chapterMeta ? (
-          <div className="flex flex-col gap-2 rounded-lg border border-border/60 px-3 py-2 text-xs text-muted-foreground">
-            <div className="flex items-center justify-between gap-3">
-              <span>
-                Requested: {JSON.stringify(chapterMeta.requested)} · Picked:{" "}
-                {JSON.stringify(chapterMeta.picked)}
-              </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-pressed={showHindiHint}
-                onClick={() => setShowHindiHint((value) => !value)}
-              >
-                Hindi hints {showHindiHint ? "on" : "off"}
-              </Button>
-            </div>
-            {chapterMeta.warnings.length > 0 ? (
-              <span>Warnings: {chapterMeta.warnings.join("; ")}</span>
-            ) : null}
-            {phase === "exercise" && current ? (
-              <span>
-                {currentPick ? (
-                  <>
-                    Exercise: {currentPick.exerciseSlug} · Type: {currentPick.type} · Difficulty:{" "}
-                    {currentPick.difficulty} · Items: {currentPick.itemSlugs.join(", ")}
-                  </>
-                ) : (
-                  "Pick metadata unavailable"
-                )}
-              </span>
-            ) : null}
+        <div className="flex flex-col gap-2 rounded-lg border border-border/60 px-3 py-2 text-xs text-muted-foreground">
+          <div className="flex items-center justify-between gap-3">
+            <span>
+              Requested: {JSON.stringify(chapterMeta.requested)} · Picked:{" "}
+              {JSON.stringify(chapterMeta.picked)}
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-pressed={showHindiHint}
+              onClick={() => setShowHindiHint((value) => !value)}
+            >
+              Hindi hints {showHindiHint ? "on" : "off"}
+            </Button>
           </div>
-        ) : null}
+          {chapterMeta.warnings.length > 0 ? (
+            <span>Warnings: {chapterMeta.warnings.join("; ")}</span>
+          ) : null}
+          {phase === "exercise" && current ? (
+            <span>
+              {currentPick ? (
+                <>
+                  Exercise: {currentPick.exerciseSlug} · Type: {currentPick.type} · Difficulty:{" "}
+                  {currentPick.difficulty} · Items: {currentPick.itemSlugs.join(", ")}
+                </>
+              ) : (
+                "Pick metadata unavailable"
+              )}
+            </span>
+          ) : null}
+        </div>
       </header>
 
       <main className="mx-auto flex w-full max-w-[var(--flow-width)] flex-col px-5 pt-10 pb-32">
@@ -564,44 +418,12 @@ function LessonPlayer(props: PlayerProps) {
           </div>
         ) : null}
 
-        {phase === "ready" && chapterMeta ? (
+        {phase === "ready" ? (
           <div className="flex flex-col gap-5">
             <h1 className="text-2xl font-semibold tracking-tight">Lesson complete</h1>
             <Button variant="indigo" loading={starting} onClick={() => void finishChapter()}>
               See your results
             </Button>
-          </div>
-        ) : null}
-
-        {phase === "ready" && !isChapter && "chat" in lesson ? (
-          <div className="flex animate-in flex-col gap-6 duration-200 fade-in-0 slide-in-from-bottom-1">
-            <div>
-              <h1 className="text-2xl font-semibold tracking-tight">Ready to chat?</h1>
-              <p className="mt-2 text-sm text-muted-foreground">{lesson.chat.situation}</p>
-            </div>
-            <div className="flex flex-col gap-4">
-              {lesson.sentences.map((sentence) => (
-                <div key={sentence.id} className="border-b border-border pb-3 last:border-0">
-                  <p className="text-base font-medium">{sentence.text}</p>
-                  <p className="mt-1 text-sm text-muted-foreground" lang="hi">
-                    {sentence.hi}
-                  </p>
-                </div>
-              ))}
-            </div>
-            <div className="flex flex-col gap-2">
-              <Button
-                variant="indigo"
-                className="w-full"
-                loading={starting}
-                onClick={() => void startConversation()}
-              >
-                Start conversation
-              </Button>
-              <Button variant="ghost" asChild>
-                <Link href="/lessons">Back to lessons</Link>
-              </Button>
-            </div>
           </div>
         ) : null}
       </main>
@@ -684,7 +506,7 @@ function ExerciseView({
   onEnter,
 }: {
   exercise: Exercise
-  lesson: Pick<LessonDetail, "sentences">
+  lesson: Pick<ChapterExerciseLesson, "sentences">
   showHindiHint: boolean
   value: Answer
   checked: boolean

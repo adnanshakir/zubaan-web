@@ -9,7 +9,7 @@ import { api, clearUserId } from "@/lib/api/client"
 import { haptic, isSoundEnabled, setSoundEnabled, subscribeSound } from "@/lib/haptics"
 import { useApi } from "@/hooks/use-api"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ErrorCard } from "@/components/error-card"
 
@@ -101,43 +101,6 @@ export default function HomeClient() {
             </Button>
           </Card>
         ) : null}
-        <h2 className="mt-8 text-sm font-medium text-muted-foreground">Old lessons</h2>
-        <div className="mt-3">
-          {loading ? (
-            <Skeleton className="h-44 rounded-2xl" />
-          ) : error ? (
-            <ErrorCard error={error} onRetry={reload} />
-          ) : data?.allCompleted ? (
-            <Card className="gap-4 rounded-2xl p-5 shadow-none">
-              <p className="text-sm text-muted-foreground">
-                You finished every lesson. Practise any lesson again from your path.
-              </p>
-              <Button asChild variant="outline">
-                <Link href="/lessons">View your path</Link>
-              </Button>
-            </Card>
-          ) : data?.recommendedLesson ? (
-            <Card className="animate-in gap-4 rounded-2xl py-5 shadow-none duration-200 fade-in-0 slide-in-from-bottom-1">
-              <CardContent className="flex flex-col gap-4 px-5">
-                <div>
-                  <h3 className="text-base font-medium">{data.recommendedLesson.title}</h3>
-                  <p className="text-sm text-muted-foreground">
-                    {data.recommendedLesson.level === "beginner" ||
-                    data.recommendedLesson.level === "elementary"
-                      ? data.recommendedLesson.canDo
-                      : data.recommendedLesson.objective}
-                  </p>
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  {data.pathProgress.completed} of {data.pathProgress.total} lessons
-                </p>
-                <Button variant="indigo" asChild className="w-full">
-                  <Link href={`/lessons/${data.recommendedLesson.id}`}>Continue</Link>
-                </Button>
-              </CardContent>
-            </Card>
-          ) : null}
-        </div>
       </section>
 
       <Link

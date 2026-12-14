@@ -2,7 +2,7 @@ import type {
   ChapterExerciseLesson,
   ConversationGetResponse,
   LessonAttemptResponse,
-  LessonDetail,
+  ChallengeScript,
 } from "@/lib/api/types"
 
 export interface Component {
@@ -52,14 +52,15 @@ export function lessonScore(input: LessonScoreInput): number {
 }
 
 export function summarize(
-  lesson: LessonDetail | ChapterExerciseLesson,
+  lesson: ChallengeScript | ChapterExerciseLesson,
   attempt: LessonAttemptResponse | null,
   conversation: ConversationGetResponse | null,
 ): LessonSummary {
   const resultById = new Map(attempt?.results.map((result) => [result.exerciseId, result]) ?? [])
-  const wordsExercises = lesson.stages.find((stage) => stage.id === "words")?.exercises ?? []
-  const sentenceExercises = lesson.stages.find((stage) => stage.id === "sentences")?.exercises ?? []
-  const speakingExercises = lesson.stages.flatMap((stage) =>
+  const stages = "stages" in lesson ? lesson.stages : []
+  const wordsExercises = stages.find((stage) => stage.id === "words")?.exercises ?? []
+  const sentenceExercises = stages.find((stage) => stage.id === "sentences")?.exercises ?? []
+  const speakingExercises = stages.flatMap((stage) =>
     stage.exercises.filter(
       (exercise) => exercise.type === "speak" || exercise.type === "reply_speak",
     ),
@@ -108,7 +109,7 @@ export function summarize(
         ),
       }
     : null
-  const nonSpeak = lesson.stages.flatMap((stage) =>
+  const nonSpeak = stages.flatMap((stage) =>
     stage.exercises.filter(
       (exercise) => exercise.type !== "speak" && exercise.type !== "reply_speak",
     ),

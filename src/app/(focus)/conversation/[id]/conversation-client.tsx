@@ -8,11 +8,7 @@ import ConversationView from "./conversation-view"
 import { Skeleton } from "@/components/ui/skeleton"
 
 export default function ConversationClient({ id }: { id: string }) {
-  const load = useCallback(async () => {
-    const conversation = await api.conversation(id)
-    const lesson = await api.lesson(conversation.lessonId)
-    return { conversation, lesson }
-  }, [id])
+  const load = useCallback(() => api.conversation(id), [id])
   const { data, error, loading, reload } = useApi(load)
 
   if (loading) {
@@ -36,5 +32,5 @@ export default function ConversationClient({ id }: { id: string }) {
 
   if (!data) return null
 
-  return <ConversationView conversation={data.conversation} lesson={data.lesson} />
+  return <ConversationView conversation={data} />
 }

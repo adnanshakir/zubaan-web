@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { useApi } from "@/hooks/use-api"
 import { api, ApiError } from "@/lib/api/client"
-import { ChapterPlayer } from "@/app/(focus)/lessons/[id]/play/play-client"
+import { ChapterPlayer } from "@/components/exercise-player"
 import { ErrorCard } from "@/components/error-card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Button } from "@/components/ui/button"

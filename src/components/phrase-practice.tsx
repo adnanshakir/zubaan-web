@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button"
 import { ColoredSentence } from "@/components/colored-sentence"
 import { SpeechLegend } from "@/components/speech-legend"
 import { VerdictBadge } from "@/components/verdict-badge"
+import { MicLevelMeter } from "@/components/mic-level-meter"
 
 interface PhrasePracticeProps {
   phrases: ReadonlyArray<{ id: string; text: string }>
@@ -93,6 +94,7 @@ export function PhrasePractice({ phrases, player, onVerdict }: PhrasePracticePro
         const playing = player.active?.id === phrase.id
         const recording = recordingId === phrase.id && recorder.status === "recording"
         const busy = busyId === phrase.id
+        const preparing = recordingId === phrase.id && recorder.status === "preparing"
         return (
           <div key={phrase.id} className="flex items-start gap-3">
             <Button
@@ -125,6 +127,7 @@ export function PhrasePractice({ phrases, player, onVerdict }: PhrasePracticePro
               aria-label={recording ? "Stop recording" : "Record this sentence"}
               loading={busy || (recorder.status === "encoding" && recordingId === phrase.id)}
               disabled={
+                preparing ||
                 (recordingId !== null && recordingId !== phrase.id) ||
                 (busyId !== null && busyId !== phrase.id)
               }
@@ -132,6 +135,10 @@ export function PhrasePractice({ phrases, player, onVerdict }: PhrasePracticePro
             >
               {recording ? <SquareIcon /> : <MicIcon />}
             </Button>
+            {preparing ? (
+              <span className="text-xs text-muted-foreground">Getting ready...</span>
+            ) : null}
+            {recording ? <MicLevelMeter level={recorder.level} /> : null}
           </div>
         )
       })}

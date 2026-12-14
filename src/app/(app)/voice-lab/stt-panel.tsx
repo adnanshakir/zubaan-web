@@ -49,11 +49,13 @@ export default function SttPanel() {
   const status =
     recorder.status === "recording"
       ? "Tap to stop"
-      : recorder.status === "encoding"
-        ? "Processing"
-        : busy
-          ? "Transcribing"
-          : "Tap to speak"
+      : recorder.status === "preparing"
+        ? "Getting ready..."
+        : recorder.status === "encoding"
+          ? "Processing"
+          : busy
+            ? "Transcribing"
+            : "Tap to speak"
 
   return (
     <div className="flex flex-col items-center gap-5 text-left">
@@ -91,6 +93,7 @@ export default function SttPanel() {
       </div>
       <MicButton
         status={recorder.status}
+        level={recorder.level}
         disabled={busy}
         onStart={() => void recorder.start()}
         onStop={recorder.stop}

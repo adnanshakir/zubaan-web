@@ -11,13 +11,13 @@ import type {
   ConversationGetResponse,
   ConversationStartResponse,
   ConversationTurnResponse,
+  ChapterLesson,
+  ChapterListItem,
+  ChapterProgressResponse,
+  ReviewResponse,
+  ReviewAttemptResponse,
   HomeResponse,
-  Language,
-  LessonCategory,
-  LessonDetail,
-  LessonListItem,
   LessonAttemptResponse,
-  Level,
   OnboardingRequest,
   OnboardingResponse,
   PlacementLevelRequest,
@@ -27,9 +27,12 @@ import type {
   SttLanguageCode,
   SttMode,
   SttResponse,
-  LessonProgressResponse,
   TtsRequest,
   TtsResponse,
+  UserProfile,
+  UserProfilePatch,
+  ResetProgressResponse,
+  SetStrengthsResponse,
 } from "./types"
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000"
@@ -57,11 +60,6 @@ export function clearUserId(): void {
   window.localStorage.removeItem(USER_ID_KEY)
   window.localStorage.removeItem(NATIVE_LANGUAGE_KEY)
   notifySessionChange()
-}
-
-export function getNativeLanguage(): Language | null {
-  if (typeof window === "undefined") return null
-  return window.localStorage.getItem(NATIVE_LANGUAGE_KEY) as Language | null
 }
 
 // ---- Errors ----
@@ -142,12 +140,59 @@ export const api = {
   /** Creates the user and stores the returned userId for later calls. */
   onboard: async (body: OnboardingRequest): Promise<OnboardingResponse> => {
     const result = await request<OnboardingResponse>("/api/onboarding", post(body), false)
-    window.localStorage.setItem(NATIVE_LANGUAGE_KEY, result.user.nativeLanguage)
     setUserId(result.userId)
     return result
   },
 
+  me: () => request<UserProfile>("/api/users/me"),
+
+  updateProfile: (body: UserProfilePatch) =>
+    request<UserProfile>("/api/users/me", { method: "PATCH", body: JSON.stringify(body) }),
+
+  devStatus: async () => {
+    try {
+      return await request<{ enabled: boolean }>("/api/dev/status")
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return { enabled: false }
+      throw error
+    }
+  },
+
+  resetProgress: () =>
+    request<ResetProgressResponse>("/api/dev/reset-progress", { method: "POST" }),
+
+  setStrengths: (strength: number, ageDays?: number) =>
+    request<SetStrengthsResponse>("/api/dev/set-strengths", post({ strength, ageDays })),
+
   home: () => request<HomeResponse>("/api/home"),
+
+  chapters: () => request<ChapterListItem[]>("/api/chapters"),
+  review: () => request<ReviewResponse>("/api/review"),
+  startReviewAttempt: () =>
+    request<ReviewAttemptResponse>("/api/review/attempts", { method: "POST" }),
+
+  chapterLesson: (slug: string, order: number) =>
+    request<ChapterLesson>(`/api/chapters/${encodeURIComponent(slug)}/lessons/${order}`),
+  startChapterAttempt: (slug: string, order: number) =>
+    request<{ attemptId: string; lesson: ChapterLesson }>(
+      `/api/chapters/${encodeURIComponent(slug)}/lessons/${order}/attempts`,
+      { method: "POST" },
+    ),
+  startChapterConversation: (slug: string, order: number, attemptId: string) =>
+    request<ConversationStartResponse>(
+      `/api/chapters/${encodeURIComponent(slug)}/lessons/${order}/conversations`,
+      post({ attemptId }),
+    ),
+  saveChapterProgress: (slug: string, order: number, body: { attemptId: string; score: number }) =>
+    request<ChapterProgressResponse>(
+      `/api/chapters/${encodeURIComponent(slug)}/lessons/${order}/progress`,
+      post(body),
+    ),
+  saveChallengeProgress: (slug: string, order: number, conversationId: string) =>
+    request<ChapterProgressResponse>(
+      `/api/chapters/${encodeURIComponent(slug)}/lessons/${order}/progress`,
+      post({ conversationId }),
+    ),
 
   placement: (lang?: string) => request<PlacementResponse>(withQuery("/api/placement", { lang })),
 
@@ -158,19 +203,10 @@ export const api = {
     level: PlacementLevelRequest["level"],
     source?: PlacementLevelRequest["source"],
   ) =>
-    request<void>("/api/placement/level", {
+    request<{ level: UserProfile["level"] }>("/api/placement/level", {
       method: "PUT",
       body: JSON.stringify({ level, source }),
     }),
-
-  lessons: (filter: { category?: LessonCategory; level?: Level; lang?: string } = {}) =>
-    request<LessonListItem[]>(withQuery("/api/lessons", filter)),
-
-  lesson: (id: string, lang?: string) =>
-    request<LessonDetail>(withQuery(`/api/lessons/${id}`, { lang })),
-
-  startAttempt: (lessonId: string) =>
-    request<{ attemptId: string }>(`/api/lessons/${lessonId}/attempts`, { method: "POST" }),
 
   recordResult: (attemptId: string, body: AttemptResultRequest) =>
     request<void>(`/api/attempts/${attemptId}/results`, post(body)),
@@ -178,13 +214,7 @@ export const api = {
   completeAttempt: (attemptId: string, body: AttemptCompleteRequest) =>
     request<LessonAttemptResponse>(`/api/attempts/${attemptId}/complete`, post(body)),
 
-  saveProgress: (lessonId: string, body: { score: number; conversationId: string }) =>
-    request<LessonProgressResponse>(`/api/lessons/${lessonId}/progress`, post(body)),
-
   attempt: (attemptId: string) => request<LessonAttemptResponse>(`/api/attempts/${attemptId}`),
-
-  startConversation: (lessonId: string, options: { attemptId?: string } = {}) =>
-    request<ConversationStartResponse>("/api/conversations", post({ lessonId, ...options })),
 
   takeTurn: (conversationId: string, text: string) =>
     request<ConversationTurnResponse>(`/api/conversations/${conversationId}/turns`, post({ text })),

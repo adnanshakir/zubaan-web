@@ -1,1 +1,4 @@
-npm run typecheck
+set -e
+
+pnpm typecheck
+pnpm lint

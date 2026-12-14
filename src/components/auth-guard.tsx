@@ -13,7 +13,8 @@ export function AuthGuard({ children }: { children: ReactNode }) {
     if (userId === null) router.replace("/onboarding")
   }, [router, userId])
 
-  if (!userId) return <div className="min-h-dvh" />
+  if (userId === null) return <div className="min-h-dvh" />
 
-  return children
+  // Keep route segments in the server tree while the local session hydrates.
+  return <div className={userId === undefined ? "hidden" : "contents"}>{children}</div>
 }

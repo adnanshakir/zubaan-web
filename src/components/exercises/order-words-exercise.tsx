@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import type { OrderWordsExercise } from "@/lib/api/types"
-import { buildTiles, shuffle } from "@/lib/lesson-player"
+import { buildTiles, normalizeWord, shuffle } from "@/lib/lesson-player"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 
@@ -12,6 +12,7 @@ interface OrderWordsExerciseProps {
   onChange: (value: string[]) => void
   disabled?: boolean
   checked?: boolean
+  showHindiHint?: boolean
 }
 
 export function OrderWordsExercise({
@@ -40,9 +41,11 @@ export function OrderWordsExercise({
 
   const selectedWords =
     value.length === selected.length ? value : selected.map((tileIndex) => tiles[tileIndex].label)
+  const expectedWords = exercise.answer.split(" ").map(normalizeWord)
+  const normalizedSelectedWords = selectedWords.map(normalizeWord)
   const allCorrect =
-    selectedWords.length === exercise.answer.length &&
-    selectedWords.every((word, index) => word === exercise.answer[index])
+    normalizedSelectedWords.length === expectedWords.length &&
+    normalizedSelectedWords.every((word, index) => word === expectedWords[index])
 
   return (
     <div className="flex flex-col gap-6">
@@ -67,7 +70,7 @@ export function OrderWordsExercise({
             className={cn(
               !checked && "border-indigo-400 bg-indigo-400/10",
               checked &&
-                (selectedWords[answerIndex] === exercise.answer[answerIndex]
+                (normalizedSelectedWords[answerIndex] === expectedWords[answerIndex]
                   ? "border-emerald-400 bg-emerald-400/10"
                   : "border-rose-400 bg-rose-400/10"),
             )}

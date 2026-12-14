@@ -10,6 +10,7 @@ export interface Option<T extends string> {
   value: T
   label: string
   hint?: string
+  disabled?: boolean
   icon?: LucideIcon
 }
 
@@ -34,20 +35,24 @@ export function OptionList<T extends string>({
       value={value ?? ""}
       onValueChange={(next) => {
         const match = options.find((option) => option.value === next)
-        if (match) {
+        if (match && !match.disabled) {
           haptic.select()
           onChange(match.value)
         }
       }}
-      className={cn("grid gap-2", columns === 2 && "grid-cols-2")}
+      className={cn("grid w-full gap-3", columns === 2 && "grid-cols-2")}
     >
       {options.map((option) => (
         <label
           key={option.value}
-          className="group/option relative flex cursor-pointer items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-left transition-colors duration-150 hover:bg-accent has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/10"
+          className={cn(
+            "group/option relative flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-left transition-colors duration-150 hover:bg-accent has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/10",
+            option.disabled && "cursor-not-allowed opacity-60 hover:bg-card",
+          )}
         >
           <RadioGroupItem
             value={option.value}
+            disabled={option.disabled}
             className="absolute inset-0 size-full rounded-2xl border-0 opacity-0"
           />
           {option.icon ? (

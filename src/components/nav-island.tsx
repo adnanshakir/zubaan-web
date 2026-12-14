@@ -2,14 +2,14 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { AudioLinesIcon, BookOpenIcon, HouseIcon } from "lucide-react"
+import { AudioLinesIcon, HouseIcon, UserRoundIcon } from "lucide-react"
 import { haptic } from "@/lib/haptics"
 import { cn } from "@/lib/utils"
 
 const ITEMS = [
   { href: "/home", label: "Home", icon: HouseIcon },
-  { href: "/lessons", label: "Lessons", icon: BookOpenIcon },
   { href: "/voice-lab", label: "Voice lab", icon: AudioLinesIcon },
+  { href: "/profile", label: "Profile", icon: UserRoundIcon },
 ] as const
 
 export function NavIsland() {

@@ -1,55 +1,27 @@
-export interface PlacementFlowItem {
-  id: string
+import type { PlacementAnswer, PlacementItem } from "@/lib/api/types"
+
+/**
+ * Returns the next unanswered placement item in served plan order,
+ * or null once all served items have been answered.
+ */
+export function nextPlacementItem(
+  items: PlacementItem[],
+  answers: PlacementAnswer[],
+): { item: PlacementItem; index: number; total: number } | null {
+  const answeredIds = new Set(answers.map((answer) => answer.itemId))
+  const index = items.findIndex((item) => !answeredIds.has(item.id))
+  if (index === -1) return null
+  return { item: items[index], index, total: items.length }
 }
 
-export interface PlacementFlowTier<T extends PlacementFlowItem = PlacementFlowItem> {
-  tier: number
-  items: T[]
-}
-
-export interface PlacementFlowAnswer {
-  itemId: string
-  passed: boolean
-}
-
-export type PlacementStep<T extends PlacementFlowItem = PlacementFlowItem> =
-  { done: true } | { done: false; tier: number; item: T }
-
-export function nextPlacementStep<T extends PlacementFlowItem>(
-  tiers: PlacementFlowTier<T>[],
-  answers: PlacementFlowAnswer[],
-): PlacementStep<T> {
-  for (const tier of tiers) {
-    const answered = new Map(answers.map((answer) => [answer.itemId, answer]))
-    let passes = 0
-    let fails = 0
-    for (const item of tier.items) {
-      const answer = answered.get(item.id)
-      if (!answer) continue
-      if (answer.passed) passes += 1
-      else fails += 1
-    }
-
-    if (passes >= 2) continue
-    if (fails >= 2) return { done: true }
-    const item = tier.items.find((candidate) => !answered.has(candidate.id))
-    if (item) return { done: false, tier: tier.tier, item }
-  }
-  return { done: true }
-}
-
-export function tierProgress(
-  tiers: PlacementFlowTier[],
-  answers: PlacementFlowAnswer[],
-): Array<{ tier: number; state: "done" | "current" | "todo" }> {
-  const step = nextPlacementStep(tiers, answers)
-  return tiers.map((tier) => ({
-    tier: tier.tier,
-    state:
-      step.done || (step.tier !== undefined && tier.tier < step.tier)
-        ? "done"
-        : step.tier === tier.tier
-          ? "current"
-          : "todo",
-  }))
+/**
+ * Keeps only answers whose itemId belongs to the served placement plan.
+ * The backend rejects unknown or out-of-plan item IDs with HTTP 400.
+ */
+export function filterServedAnswers(
+  items: PlacementItem[],
+  answers: PlacementAnswer[],
+): PlacementAnswer[] {
+  const allowedIds = new Set(items.map((item) => item.id))
+  return answers.filter((answer) => allowedIds.has(answer.itemId))
 }

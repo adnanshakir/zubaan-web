@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { CheckIcon, MicIcon, SquareIcon } from "lucide-react"
 import { api, describeError } from "@/lib/api/client"
 import { haptic } from "@/lib/haptics"
@@ -10,17 +10,43 @@ import { matchSpeech } from "@/lib/speech-match"
 import { useWavRecorder } from "@/hooks/use-wav-recorder"
 import { Button } from "@/components/ui/button"
 import type { PlacementItem } from "@/lib/api/types"
+import { MicLevelMeter } from "@/components/mic-level-meter"
+
+type ReadAloudItem = Extract<PlacementItem, { kind: "read_aloud" }>
 
 interface ReadAloudProps {
-  item: PlacementItem
+  item: ReadAloudItem
+  lang?: string
+  paused?: boolean
   onResult: (result: { passed: boolean; skipped?: boolean }) => void
 }
 
-export function ReadAloud({ item, onResult }: ReadAloudProps) {
+export function ReadAloud({ item, lang = "hi", paused = false, onResult }: ReadAloudProps) {
   const [recorded, setRecorded] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const [previousPaused, setPreviousPaused] = useState(paused)
+  const mountedRef = useRef(true)
+  const checkSessionRef = useRef(0)
+
+  if (paused !== previousPaused) {
+    setPreviousPaused(paused)
+    if (paused) setChecking(false)
+  }
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
   async function check(wav: Blob) {
+    const checkSession = ++checkSessionRef.current
+    const isCurrentCheck = () => mountedRef.current && checkSession === checkSessionRef.current
+    setChecking(true)
     try {
       const result = await api.stt(wav, { language: "en-IN" })
+      if (!isCurrentCheck()) return
       if (isNonLatin(result.text)) {
         notifyError("We couldn't read that as English. Try again, a little slower.")
         return
@@ -28,7 +54,9 @@ export function ReadAloud({ item, onResult }: ReadAloudProps) {
       setRecorded(true)
       onResult({ passed: matchSpeech(item.text, result.text).verdict !== "missed" })
     } catch (error) {
-      notifyError(describeError(error))
+      if (isCurrentCheck()) notifyError(describeError(error))
+    } finally {
+      if (isCurrentCheck()) setChecking(false)
     }
   }
 
@@ -38,6 +66,14 @@ export function ReadAloud({ item, onResult }: ReadAloudProps) {
     },
     onError: notifyError,
   })
+
+  const { cancel } = recorder
+  useLayoutEffect(() => {
+    if (paused) {
+      checkSessionRef.current += 1
+      cancel()
+    }
+  }, [paused, cancel])
 
   function toggleRecording() {
     if (recorder.status === "recording") {
@@ -51,24 +87,34 @@ export function ReadAloud({ item, onResult }: ReadAloudProps) {
   }
 
   const recording = recorder.status === "recording"
-  const busy = recorder.status === "encoding"
+  const busy = recorder.status === "encoding" || checking
+  const showNative = Boolean(item.native) && item.tier !== 4
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <p className="text-xl font-semibold">{item.text}</p>
-        {item.native ? <p className="mt-2 text-sm text-muted-foreground">{item.native}</p> : null}
+    <div className="flex w-full flex-col gap-6">
+      <div className="w-full">
+        <h2 className="w-full text-2xl/snug font-semibold tracking-tight">{item.text}</h2>
+        {showNative ? (
+          <p className="mt-2 w-full text-[15px]/6 text-muted-foreground" lang={lang}>
+            {item.native}
+          </p>
+        ) : null}
       </div>
-      <div className="flex items-center gap-3">
+      <div className="flex w-full items-center gap-3">
         <Button
           variant={recording ? "indigo" : "outline"}
-          size="icon"
+          size="icon-lg"
           aria-label={recording ? "Stop recording" : "Record this sentence"}
           loading={busy}
+          disabled={recorder.status === "preparing"}
           onClick={toggleRecording}
         >
           {recording ? <SquareIcon /> : <MicIcon />}
         </Button>
+        {recorder.status === "preparing" ? (
+          <span className="text-sm text-muted-foreground">Getting ready...</span>
+        ) : null}
+        {recording ? <MicLevelMeter level={recorder.level} /> : null}
         {recorded ? (
           <span className="flex items-center gap-2 text-sm text-muted-foreground">
             <CheckIcon className="text-muted-foreground" />
@@ -76,14 +122,6 @@ export function ReadAloud({ item, onResult }: ReadAloudProps) {
           </span>
         ) : null}
       </div>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="self-start"
-        onClick={() => onResult({ passed: false, skipped: true })}
-      >
-        Skip this one
-      </Button>
     </div>
   )
 }

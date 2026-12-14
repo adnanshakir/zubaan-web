@@ -1,4 +1,9 @@
-import type { ConversationGetResponse, LessonAttemptResponse, LessonDetail } from "@/lib/api/types"
+import type {
+  ChapterExerciseLesson,
+  ConversationGetResponse,
+  LessonAttemptResponse,
+  ChallengeScript,
+} from "@/lib/api/types"
 
 export interface Component {
   earned: number
@@ -47,14 +52,15 @@ export function lessonScore(input: LessonScoreInput): number {
 }
 
 export function summarize(
-  lesson: LessonDetail,
+  lesson: ChallengeScript | ChapterExerciseLesson,
   attempt: LessonAttemptResponse | null,
-  conversation: ConversationGetResponse,
+  conversation: ConversationGetResponse | null,
 ): LessonSummary {
   const resultById = new Map(attempt?.results.map((result) => [result.exerciseId, result]) ?? [])
-  const wordsExercises = lesson.stages.find((stage) => stage.id === "words")?.exercises ?? []
-  const sentenceExercises = lesson.stages.find((stage) => stage.id === "sentences")?.exercises ?? []
-  const speakingExercises = lesson.stages.flatMap((stage) =>
+  const stages = "stages" in lesson ? lesson.stages : []
+  const wordsExercises = stages.find((stage) => stage.id === "words")?.exercises ?? []
+  const sentenceExercises = stages.find((stage) => stage.id === "sentences")?.exercises ?? []
+  const speakingExercises = stages.flatMap((stage) =>
     stage.exercises.filter(
       (exercise) => exercise.type === "speak" || exercise.type === "reply_speak",
     ),
@@ -83,8 +89,9 @@ export function summarize(
       }
     : null
 
-  const userMessages = conversation.messages.filter((message) => message.role === "user")
-  const perPhrase = lesson.chat.turns.map((turn, turnIndex) => {
+  const turns = "chat" in lesson ? lesson.chat.turns : []
+  const userMessages = conversation?.messages.filter((message) => message.role === "user") ?? []
+  const perPhrase = turns.map((turn, turnIndex) => {
     const message = userMessages.find((candidate) => candidate.turnIndex === turnIndex)
     return {
       phrase: lesson.sentences.find((sentence) => sentence.id === turn.sentenceId)?.text ?? "",
@@ -92,15 +99,17 @@ export function summarize(
       outcome: message?.outcome ?? null,
     }
   })
-  const chat = {
-    possible: lesson.chat.turns.length,
-    earned: perPhrase.reduce(
-      (sum, phrase) =>
-        sum + (phrase.outcome === "exact" ? 1 : phrase.outcome === "close" ? 0.7 : 0),
-      0,
-    ),
-  }
-  const nonSpeak = lesson.stages.flatMap((stage) =>
+  const chat = turns.length
+    ? {
+        possible: turns.length,
+        earned: perPhrase.reduce(
+          (sum, phrase) =>
+            sum + (phrase.outcome === "exact" ? 1 : phrase.outcome === "close" ? 0.7 : 0),
+          0,
+        ),
+      }
+    : null
+  const nonSpeak = stages.flatMap((stage) =>
     stage.exercises.filter(
       (exercise) => exercise.type !== "speak" && exercise.type !== "reply_speak",
     ),

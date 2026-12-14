@@ -17,15 +17,11 @@ import { api, audioSrc, describeError } from "@/lib/api/client"
 import { haptic } from "@/lib/haptics"
 import { notifyError } from "@/lib/notify"
 import { isNonLatin } from "@/lib/text"
-import type {
-  ConversationGetResponse,
-  ConversationMessage,
-  ChatTurn,
-  LessonDetail,
-} from "@/lib/api/types"
+import type { ConversationGetResponse, ConversationMessage, ChatTurn } from "@/lib/api/types"
 import { turnSentence } from "@/lib/lesson-helpers"
 import { useAudioPlayer } from "@/hooks/use-audio-player"
 import { useWavRecorder } from "@/hooks/use-wav-recorder"
+import { MicLevelMeter } from "@/components/mic-level-meter"
 import { HintPanel } from "@/components/hint-panel"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -47,11 +43,12 @@ type Phase = "idle" | "transcribing" | "thinking"
 
 interface ConversationViewProps {
   conversation: ConversationGetResponse
-  lesson: LessonDetail
 }
 
-export default function ConversationView({ conversation, lesson }: ConversationViewProps) {
-  const chat = lesson.chat
+export default function ConversationView({ conversation }: ConversationViewProps) {
+  const { lesson, chapterSlug, lessonOrder, conversationId } = conversation
+  const { chat } = lesson
+  const chapterLessonPath = `/chapters/${encodeURIComponent(chapterSlug)}/${lessonOrder}`
   const initialMessages = conversation.messages.map((message, index) => ({
     key: `m-${index}`,
     role: message.role,
@@ -239,7 +236,7 @@ export default function ConversationView({ conversation, lesson }: ConversationV
     <div className="mx-auto flex h-dvh w-full max-w-md flex-col">
       <header className="flex shrink-0 items-center gap-2 px-5 pt-4 pb-2">
         <Button asChild variant="ghost" size="icon" aria-label="Back to lesson">
-          <Link href={`/lessons/${conversation.lessonId}`}>
+          <Link href={`${chapterLessonPath}/play`}>
             <ChevronLeftIcon />
           </Link>
         </Button>
@@ -334,10 +331,12 @@ export default function ConversationView({ conversation, lesson }: ConversationV
         {ended ? (
           <>
             <Button asChild variant="indigo" className="w-full">
-              <Link href={`/conversation/${conversation.conversationId}/summary`}>See summary</Link>
+              <Link href={`${chapterLessonPath}/summary?conversationId=${conversationId}`}>
+                See summary
+              </Link>
             </Button>
             <Button asChild variant="ghost" size="sm">
-              <Link href="/lessons">Back to lessons</Link>
+              <Link href="/home">Back to Home</Link>
             </Button>
           </>
         ) : typing ? (
@@ -374,7 +373,11 @@ export default function ConversationView({ conversation, lesson }: ConversationV
                 className="size-16"
                 aria-label={recorder.status === "recording" ? "Stop recording" : "Start recording"}
                 loading={recorder.status === "encoding"}
-                disabled={phase !== "idle" || recorder.status === "encoding"}
+                disabled={
+                  phase !== "idle" ||
+                  recorder.status === "encoding" ||
+                  recorder.status === "preparing"
+                }
                 onClick={() => {
                   haptic.nudge()
                   if (recorder.status === "recording") {
@@ -391,24 +394,31 @@ export default function ConversationView({ conversation, lesson }: ConversationV
                   <MicIcon className="size-6" />
                 ) : null}
               </Button>
+              {recorder.status === "recording" ? <MicLevelMeter level={recorder.level} /> : null}
             </div>
             <p aria-live="polite" className="text-sm text-muted-foreground">
               <TextMorph>
                 {recorder.status === "recording"
                   ? "Tap to stop"
-                  : recorder.status === "encoding"
-                    ? "Processing"
-                    : phase === "transcribing"
-                      ? "Transcribing"
-                      : phase === "thinking"
-                        ? "Thinking"
-                        : "Tap to speak"}
+                  : recorder.status === "preparing"
+                    ? "Getting ready..."
+                    : recorder.status === "encoding"
+                      ? "Processing"
+                      : phase === "transcribing"
+                        ? "Transcribing"
+                        : phase === "thinking"
+                          ? "Thinking"
+                          : "Tap to speak"}
               </TextMorph>
             </p>
             <Button
               variant="ghost"
               size="sm"
-              disabled={phase !== "idle" || recorder.status === "recording"}
+              disabled={
+                phase !== "idle" ||
+                recorder.status === "recording" ||
+                recorder.status === "preparing"
+              }
               onClick={() => setTyping(true)}
             >
               Type instead

@@ -1,16 +1,7 @@
-"use client"
+import IndexClient from "./index-client"
 
-import { useEffect } from "react"
-import { useRouter } from "next/navigation"
-import { useUserId } from "@/hooks/use-user-id"
+export const instant = false
 
 export default function IndexPage() {
-  const userId = useUserId()
-  const router = useRouter()
-
-  useEffect(() => {
-    if (userId !== undefined) router.replace(userId ? "/home" : "/onboarding")
-  }, [router, userId])
-
-  return null
+  return <IndexClient />
 }

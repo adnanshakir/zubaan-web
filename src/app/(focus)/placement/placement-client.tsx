@@ -312,7 +312,7 @@ function QuestionPhase({
                 id: item.id,
                 type: "mcq",
                 prompt: item.prompt,
-                promptHi: item.tier !== 4 ? item.native : undefined,
+                promptNative: item.tier !== 4 ? item.native : undefined,
                 options: item.options,
                 correct: item.correct,
                 explanation: "",

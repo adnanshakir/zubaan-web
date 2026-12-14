@@ -8,13 +8,14 @@ import { haptic } from "@/lib/haptics"
 import { Button } from "@/components/ui/button"
 
 interface HintPanelProps {
-  hint: { en: string; hi: string }
+  lang: string
+  hint: { en: string; native: string }
   sentence: string
   revealed: boolean
   turnKey: string
 }
 
-export function HintPanel({ hint, sentence, revealed, turnKey }: HintPanelProps) {
+export function HintPanel({ hint, sentence, revealed, turnKey, lang }: HintPanelProps) {
   const [expanded, setExpanded] = useState(revealed)
   const showHindi = useHindiHints() ?? DEFAULT_HINDI_HINTS
   const player = usePhrasePlayer()
@@ -37,8 +38,8 @@ export function HintPanel({ hint, sentence, revealed, turnKey }: HintPanelProps)
         </div>
         <p className="font-medium">{hint.en}</p>
         {showHindi ? (
-          <p className="text-muted-foreground" lang="hi">
-            {hint.hi}
+          <p className="text-muted-foreground" lang={lang}>
+            {hint.native}
           </p>
         ) : null}
       </div>

@@ -12,6 +12,7 @@ interface OrderWordsExerciseProps {
   onChange: (value: string[]) => void
   disabled?: boolean
   checked?: boolean
+  lang?: string
   showHindiHint?: boolean
 }
 
@@ -21,6 +22,7 @@ export function OrderWordsExercise({
   onChange,
   disabled = false,
   checked = false,
+  lang = "hi",
 }: OrderWordsExerciseProps) {
   const [tiles] = useState(() => shuffle(buildTiles(exercise.answer, exercise.extraWords)))
   const [selected, setSelected] = useState<number[]>([])
@@ -49,8 +51,8 @@ export function OrderWordsExercise({
 
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-sm text-muted-foreground" lang="hi">
-        {exercise.promptHi}
+      <p className="text-sm text-muted-foreground" lang={lang}>
+        {exercise.promptNative}
       </p>
       <div
         className={cn(

@@ -53,7 +53,7 @@ export function McqExercise({
         >
           {exercise.prompt}
         </h2>
-        {showHindiHint && exercise.promptHi ? (
+        {showHindiHint && exercise.promptNative ? (
           <p
             className={
               isPlacement
@@ -62,7 +62,7 @@ export function McqExercise({
             }
             lang={lang}
           >
-            {exercise.promptHi}
+            {exercise.promptNative}
           </p>
         ) : null}
       </div>

@@ -18,7 +18,7 @@ export default function ChapterPlayClient({ slug, order }: { slug: string; order
       throw new ApiError(400, "Invalid chapter lesson order")
     }
     const preview = await api.chapterLesson(slug, lessonOrder)
-    if ("lessonId" in preview) return { lesson: preview, attemptId: null }
+    if ("chapterSlug" in preview) return { lesson: preview, attemptId: null }
     return api.startChapterAttempt(slug, lessonOrder)
   }, [slug, order])
   const { data, error, loading, reload } = useApi(load)
@@ -40,7 +40,7 @@ export default function ChapterPlayClient({ slug, order }: { slug: string; order
     )
   }
   if (!data) return null
-  if ("lessonId" in data.lesson)
+  if ("chapterSlug" in data.lesson)
     return <ChallengeStart slug={slug} order={Number(order)} title={data.lesson.meta.title} />
   return <ChapterPlayer key={data.attemptId} lesson={data.lesson} attemptId={data.attemptId!} />
 }

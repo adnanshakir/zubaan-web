@@ -11,9 +11,16 @@ import { Button } from "@/components/ui/button"
 interface MatchPairsExerciseProps {
   exercise: MatchPairsExercise
   onResult: (correct: boolean) => void
+  lang?: string
+  showHindiHint?: boolean
 }
 
-export function MatchPairsExercise({ exercise, onResult }: MatchPairsExerciseProps) {
+export function MatchPairsExercise({
+  exercise,
+  onResult,
+  lang = "hi",
+  showHindiHint = true,
+}: MatchPairsExerciseProps) {
   const [{ left: leftItems, right: rightItems }] = useState(() => shuffleColumns(exercise.pairs))
   const [left, setLeft] = useState<string | null>(null)
   const [right, setRight] = useState<string | null>(null)
@@ -30,7 +37,7 @@ export function MatchPairsExercise({ exercise, onResult }: MatchPairsExercisePro
   }
 
   function chooseRight(value: string) {
-    if (!matched.some((item) => rightItems.find((pair) => pair.en === item)?.hi === value)) {
+    if (!matched.some((item) => rightItems.find((pair) => pair.en === item)?.native === value)) {
       haptic.select()
       setRight(value)
       if (left) tryPair(left, value)
@@ -39,7 +46,7 @@ export function MatchPairsExercise({ exercise, onResult }: MatchPairsExercisePro
 
   function tryPair(leftValue: string, rightValue: string) {
     const pair = exercise.pairs.find((item) => item.en === leftValue)
-    if (pair?.hi === rightValue) {
+    if (pair?.native === rightValue) {
       haptic.success()
       const nextMatched = [...matched, leftValue]
       setMatched(nextMatched)
@@ -61,6 +68,11 @@ export function MatchPairsExercise({ exercise, onResult }: MatchPairsExercisePro
   return (
     <div className="flex flex-col gap-6">
       <h2 className="text-xl font-semibold">{exercise.prompt}</h2>
+      {showHindiHint ? (
+        <p className="text-sm text-muted-foreground" lang={lang}>
+          {exercise.promptNative}
+        </p>
+      ) : null}
       <div className="grid grid-cols-2 gap-3">
         <div className="flex flex-col gap-3">
           {leftItems.map((pair) => (
@@ -92,7 +104,7 @@ export function MatchPairsExercise({ exercise, onResult }: MatchPairsExercisePro
             const isMatched = matched.some((item) => item === pair.en)
             return (
               <Button
-                key={pair.hi}
+                key={pair.native}
                 variant="outline"
                 radius="xl"
                 haptic={false}
@@ -100,16 +112,16 @@ export function MatchPairsExercise({ exercise, onResult }: MatchPairsExercisePro
                 className={cn(
                   "h-auto min-h-12 p-3 text-left whitespace-normal",
                   isMatched && "border-emerald-400 bg-emerald-400/10",
-                  wrong.includes(pair.hi) && "animate-shake border-rose-400 bg-rose-400/10",
-                  right === pair.hi &&
-                    !wrong.includes(pair.hi) &&
+                  wrong.includes(pair.native) && "animate-shake border-rose-400 bg-rose-400/10",
+                  right === pair.native &&
+                    !wrong.includes(pair.native) &&
                     "border-indigo-400 bg-indigo-400/10",
                 )}
-                onClick={() => chooseRight(pair.hi)}
+                onClick={() => chooseRight(pair.native)}
               >
                 <span className="flex items-center gap-2">
                   {isMatched ? <CheckIcon className="size-4" /> : null}
-                  {pair.hi}
+                  {pair.native}
                 </span>
               </Button>
             )

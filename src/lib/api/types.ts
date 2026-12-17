@@ -330,8 +330,9 @@ export interface MatchPairsExercise {
   id: string
   type: "match_pairs"
   prompt: string
-  promptNative: string
-  pairs: { en: string; native: string }[]
+  promptNative?: string
+  promptHi?: string
+  pairs: ({ en: string } & ({ native: string; hi?: string } | { native?: string; hi: string }))[]
 }
 export interface OrderWordsExercise {
   id: string

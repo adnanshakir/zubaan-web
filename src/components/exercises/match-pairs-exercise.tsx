@@ -15,13 +15,22 @@ interface MatchPairsExerciseProps {
   showHindiHint?: boolean
 }
 
+function getNativeLabel(pair: MatchPairsExercise["pairs"][number]): string {
+  const native = pair.native ?? pair.hi
+  if (native === undefined) throw new Error(`Missing Hindi translation for "${pair.en}"`)
+  return native
+}
+
 export function MatchPairsExercise({
   exercise,
   onResult,
   lang = "hi",
   showHindiHint = true,
 }: MatchPairsExerciseProps) {
-  const [{ left: leftItems, right: rightItems }] = useState(() => shuffleColumns(exercise.pairs))
+  const [pairs] = useState(() =>
+    exercise.pairs.map((pair) => ({ en: pair.en, native: getNativeLabel(pair) })),
+  )
+  const [{ left: leftItems, right: rightItems }] = useState(() => shuffleColumns(pairs))
   const [left, setLeft] = useState<string | null>(null)
   const [right, setRight] = useState<string | null>(null)
   const [matched, setMatched] = useState<string[]>([])
@@ -45,7 +54,7 @@ export function MatchPairsExercise({
   }
 
   function tryPair(leftValue: string, rightValue: string) {
-    const pair = exercise.pairs.find((item) => item.en === leftValue)
+    const pair = pairs.find((item) => item.en === leftValue)
     if (pair?.native === rightValue) {
       haptic.success()
       const nextMatched = [...matched, leftValue]
@@ -70,7 +79,7 @@ export function MatchPairsExercise({
       <h2 className="text-xl font-semibold">{exercise.prompt}</h2>
       {showHindiHint ? (
         <p className="text-sm text-muted-foreground" lang={lang}>
-          {exercise.promptNative}
+          {exercise.promptNative ?? exercise.promptHi}
         </p>
       ) : null}
       <div className="grid grid-cols-2 gap-3">
@@ -121,7 +130,7 @@ export function MatchPairsExercise({
               >
                 <span className="flex items-center gap-2">
                   {isMatched ? <CheckIcon className="size-4" /> : null}
-                  {pair.native}
+                  <span lang={lang}>{pair.native}</span>
                 </span>
               </Button>
             )

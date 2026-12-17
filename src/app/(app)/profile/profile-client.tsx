@@ -14,6 +14,7 @@ import { api, clearUserId, describeError } from "@/lib/api/client"
 import type { Goal, Level, UserProfile } from "@/lib/api/types"
 import { isSoundEnabled, setSoundEnabled, subscribeSound } from "@/lib/haptics"
 import { GOALS, LEVELS } from "@/lib/onboarding-options"
+import { languageName, resolvedContentLanguage } from "@/lib/language-name"
 import { cn } from "@/lib/utils"
 
 const selectClass =
@@ -99,7 +100,11 @@ function ProfileDetails({ initial, devEnabled }: { initial: UserProfile; devEnab
         </h2>
         <div className="space-y-3">
           <Toggle label="Sounds" checked={sound} onChange={setSoundEnabled} />
-          <Toggle label="Hindi hints by default" checked={hindiHints} onChange={setHindiHints} />
+          <Toggle
+            label={`${languageName(resolvedContentLanguage(profile.nativeLanguage))} hints by default`}
+            checked={hindiHints}
+            onChange={setHindiHints}
+          />
         </div>
 
         <form onSubmit={saveProfile}>

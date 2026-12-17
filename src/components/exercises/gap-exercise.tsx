@@ -8,6 +8,7 @@ interface GapExerciseProps {
   onChange: (value: string) => void
   disabled?: boolean
   checked?: boolean
+  lang?: string
   showHindiHint?: boolean
 }
 
@@ -17,6 +18,7 @@ export function GapExercise({
   onChange,
   disabled = false,
   checked = false,
+  lang = "hi",
   showHindiHint = true,
 }: GapExerciseProps) {
   const parts = exercise.sentence.split("___")
@@ -31,8 +33,8 @@ export function GapExercise({
           {parts.slice(1).join("___")}
         </p>
         {showHindiHint ? (
-          <p className="mt-2 text-sm text-muted-foreground" lang="hi">
-            {exercise.hi}
+          <p className="mt-2 text-sm text-muted-foreground" lang={lang}>
+            {exercise.native}
           </p>
         ) : null}
       </div>

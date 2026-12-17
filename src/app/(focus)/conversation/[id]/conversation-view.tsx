@@ -13,6 +13,7 @@ import {
   Volume2Icon,
 } from "lucide-react"
 import { TextMorph } from "torph/react"
+import { DEFAULT_HINDI_HINTS, useHindiHints } from "@/hooks/use-hindi-hints"
 import { api, audioSrc, describeError } from "@/lib/api/client"
 import { haptic } from "@/lib/haptics"
 import { notifyError } from "@/lib/notify"
@@ -30,6 +31,7 @@ interface ChatMessage {
   key: string
   role: "ai" | "user"
   text: string
+  native?: string
   audioUrl: string | null
   correction: ConversationMessage["correction"]
   turnIndex: number
@@ -48,11 +50,13 @@ interface ConversationViewProps {
 export default function ConversationView({ conversation }: ConversationViewProps) {
   const { lesson, chapterSlug, lessonOrder, conversationId } = conversation
   const { chat } = lesson
+  const showNative = useHindiHints() ?? DEFAULT_HINDI_HINTS
   const chapterLessonPath = `/chapters/${encodeURIComponent(chapterSlug)}/${lessonOrder}`
   const initialMessages = conversation.messages.map((message, index) => ({
     key: `m-${index}`,
     role: message.role,
     text: message.text,
+    native: message.native,
     audioUrl: message.audioUrl,
     correction: message.correction,
     turnIndex: message.turnIndex,
@@ -136,6 +140,7 @@ export default function ConversationView({ conversation }: ConversationViewProps
           key: aiKey,
           role: "ai",
           text: turn.reply,
+          native: turn.native,
           audioUrl: turn.audioUrl,
           correction: null,
           turnIndex: Math.max(0, nextProgress.current - 1),
@@ -307,6 +312,8 @@ export default function ConversationView({ conversation }: ConversationViewProps
               <MessageBubble
                 key={message.key}
                 message={message}
+                showNative={showNative}
+                lang={conversation.lang}
                 player={player}
                 turn={turn}
                 targetOutcome={
@@ -323,6 +330,7 @@ export default function ConversationView({ conversation }: ConversationViewProps
           <HintPanel
             key={hintTurnKey}
             hint={hintTurn.hint}
+            lang={conversation.lang}
             sentence={turnSentence(lesson, hintIndex)}
             revealed={latestAiMessage?.revealHint ?? false}
             turnKey={hintTurnKey}
@@ -435,8 +443,12 @@ function MessageBubble({
   player,
   turn,
   targetOutcome,
+  showNative,
+  lang,
 }: {
   message: ChatMessage
+  showNative: boolean
+  lang: string
   player: ReturnType<typeof useAudioPlayer>
   turn?: ChatTurn & { expect: string }
   targetOutcome?: ConversationMessage["outcome"]
@@ -451,6 +463,11 @@ function MessageBubble({
         <div className="flex max-w-[92%] items-end gap-2 self-start">
           <div className="min-w-0 rounded-2xl border border-border bg-card px-4 py-3">
             <p className="text-base">{message.text}</p>
+            {showNative && message.native ? (
+              <p className="mt-1 text-sm text-muted-foreground" lang={lang}>
+                {message.native}
+              </p>
+            ) : null}
           </div>
           {src ? (
             <Button

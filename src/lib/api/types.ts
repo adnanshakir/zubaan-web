@@ -229,7 +229,9 @@ export interface ChapterExerciseLesson {
 }
 
 export interface ChapterChallengeLesson {
-  lessonId: string
+  chapterSlug: string
+  lessonOrder: number
+  lang: string
   meta: ChapterLessonMeta & { role: "challenge" }
 }
 
@@ -271,7 +273,7 @@ export interface ReviewAttemptResponse {
 export interface Sentence {
   id: string
   text: string
-  hi: string
+  native: string
   meaning: string
   tip: string
   chunks: string[]
@@ -299,7 +301,7 @@ export interface McqExercise {
   id: string
   type: "mcq"
   prompt: string
-  promptHi?: string
+  promptNative?: string
   options: string[]
   correct: string
   explanation: string
@@ -309,7 +311,7 @@ export interface GapExercise {
   id: string
   type: "gap"
   sentence: string
-  hi: string
+  native: string
   options: string[]
   correct: string
   explanation: string
@@ -328,12 +330,13 @@ export interface MatchPairsExercise {
   id: string
   type: "match_pairs"
   prompt: string
-  pairs: { en: string; hi: string }[]
+  promptNative: string
+  pairs: { en: string; native: string }[]
 }
 export interface OrderWordsExercise {
   id: string
   type: "order_words"
-  promptHi: string
+  promptNative: string
   answer: string
   extraWords?: string[]
   explanation: string
@@ -348,7 +351,7 @@ export interface TypeGapExercise {
   id: string
   type: "type_gap"
   sentence: string
-  hi: string
+  native: string
   accept: string[]
   explanation: string
   mistakeType?: MistakeKind
@@ -364,7 +367,7 @@ export interface ReplySpeakExercise {
   id: string
   type: "reply_speak"
   ai: string
-  hint: { en: string; hi: string; native: string }
+  hint: { en: string; native: string }
   accept: string[]
   explanation: string
 }
@@ -376,15 +379,21 @@ export interface Chat {
   goal: string
   turns: ChatTurn[]
   closingLine: string
+  closingNative: string
 }
 
 export interface ChatTurn {
+  native: string
+  repeatNative: string
   ai: string
   sentenceId: string
-  hint: { en: string; hi: string; native: string }
+  hint: { en: string; native: string }
 }
 
 export interface ConversationStartResponse {
+  chapterSlug: string
+  lessonOrder: number
+  lang: string
   conversationId: string
   attemptId: string | null
   status: ConversationStatus
@@ -393,6 +402,8 @@ export interface ConversationStartResponse {
 }
 
 export interface ConversationTurnResponse {
+  native: string
+  lang: string
   reply: string
   audioUrl: string | null
   endConversation: boolean
@@ -416,8 +427,8 @@ export interface ConversationEndResponse {
 }
 
 export interface ConversationGetResponse {
+  lang: string
   conversationId: string
-  lessonId: string
   attemptId: string | null
   status: ConversationStatus
   messages: ConversationMessage[]
@@ -431,12 +442,14 @@ export interface ConversationGetResponse {
 }
 
 export interface ChallengeScript {
+  lang: string
   title: string
   chat: Chat
   sentences: Array<Pick<Sentence, "id" | "text">>
 }
 
 export interface ConversationMessage {
+  native?: string
   role: MessageRole
   text: string
   audioUrl: string | null
@@ -450,8 +463,8 @@ export interface ConversationMessage {
 export type MistakeType = "grammar" | "tense" | "preposition" | "word_choice" | "other"
 
 export interface LessonAttemptResponse {
+  lang: string
   attemptId: string
-  lessonId: string | null
   source?: "review"
   reviewItems?: Array<{ itemSlug: string; strengthBefore: number; strengthAfter: number }>
   chapterSlug?: string

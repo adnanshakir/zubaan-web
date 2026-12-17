@@ -22,6 +22,7 @@ interface ReplySpeakExerciseProps {
   exercise: ReplySpeakExercise
   onResult: (correct: boolean, label?: string, verdict?: Verdict) => void
   onSkip?: () => void
+  lang?: string
   showHindiHint?: boolean
 }
 
@@ -34,6 +35,7 @@ export function ReplySpeakExercise({
   exercise,
   onResult,
   onSkip,
+  lang = "hi",
   showHindiHint = true,
 }: ReplySpeakExerciseProps) {
   const player = usePhrasePlayer()
@@ -148,8 +150,8 @@ export function ReplySpeakExercise({
       <Card className="rounded-2xl p-4 shadow-none">
         <p className="text-sm text-muted-foreground">{exercise.hint.en}</p>
         {showHindiHint ? (
-          <p className="mt-1 text-sm text-muted-foreground" lang="hi">
-            {exercise.hint.hi}
+          <p className="mt-1 text-sm text-muted-foreground" lang={lang}>
+            {exercise.hint.native}
           </p>
         ) : null}
         {!showReply ? (

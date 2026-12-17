@@ -11,6 +11,7 @@ interface SpeakExerciseProps {
   sentence: Sentence
   onResult: (correct: boolean, verdict?: "said" | "close" | "missed") => void
   onSkip?: () => void
+  lang?: string
   showHindiHint?: boolean
 }
 
@@ -19,6 +20,7 @@ export function SpeakExercise({
   sentence,
   onResult,
   onSkip,
+  lang = "hi",
   showHindiHint = true,
 }: SpeakExerciseProps) {
   const player = usePhrasePlayer()
@@ -27,8 +29,8 @@ export function SpeakExercise({
       <div className="rounded-2xl border border-border bg-card p-5">
         <p className="text-xl font-semibold">{sentence.text}</p>
         {showHindiHint ? (
-          <p className="mt-2 text-sm text-muted-foreground" lang="hi">
-            {sentence.hi}
+          <p className="mt-2 text-sm text-muted-foreground" lang={lang}>
+            {sentence.native}
           </p>
         ) : null}
         <div className="mt-4 flex flex-wrap gap-2">

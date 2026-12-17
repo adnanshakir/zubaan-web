@@ -32,6 +32,7 @@ import { SpeakExercise } from "@/components/exercises/speak-exercise"
 import { TypeGapExercise } from "@/components/exercises/type-gap-exercise"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { languageName } from "@/lib/language-name"
 import { cn } from "@/lib/utils"
 
 type Phase = "intro" | "exercise" | "review" | "stage-done" | "ready"
@@ -336,7 +337,7 @@ export function ChapterPlayer({
               aria-pressed={showHindiHint}
               onClick={() => setHintsOverride(!showHindiHint)}
             >
-              Hindi hints {showHindiHint ? "on" : "off"}
+              {languageName(lesson.lang)} hints {showHindiHint ? "on" : "off"}
             </Button>
           </div>
           {chapterMeta.warnings.length > 0 ? (
@@ -509,7 +510,7 @@ function ExerciseView({
   onEnter,
 }: {
   exercise: Exercise
-  lesson: Pick<ChapterExerciseLesson, "sentences">
+  lesson: Pick<ChapterExerciseLesson, "sentences" | "lang">
   showHindiHint: boolean
   value: Answer
   checked: boolean
@@ -527,6 +528,7 @@ function ExerciseView({
           onChange={onChange}
           checked={checked}
           disabled={checked}
+          lang={lesson.lang}
           showHindiHint={showHindiHint}
         />
       )
@@ -538,6 +540,7 @@ function ExerciseView({
           onChange={onChange}
           checked={checked}
           disabled={checked}
+          lang={lesson.lang}
           showHindiHint={showHindiHint}
         />
       )
@@ -552,7 +555,14 @@ function ExerciseView({
         />
       )
     case "match_pairs":
-      return <MatchPairsExercise exercise={exercise} onResult={onResult} />
+      return (
+        <MatchPairsExercise
+          exercise={exercise}
+          onResult={onResult}
+          lang={lesson.lang}
+          showHindiHint={showHindiHint}
+        />
+      )
     case "order_words":
       return (
         <OrderWordsExercise
@@ -561,6 +571,7 @@ function ExerciseView({
           onChange={onChange}
           checked={checked}
           disabled={checked}
+          lang={lesson.lang}
           showHindiHint={showHindiHint}
         />
       )
@@ -572,6 +583,7 @@ function ExerciseView({
           sentence={sentence}
           onResult={onResult}
           onSkip={onSkip}
+          lang={lesson.lang}
           showHindiHint={showHindiHint}
         />
       ) : null
@@ -585,6 +597,7 @@ function ExerciseView({
           checked={checked}
           disabled={checked}
           onEnter={onEnter}
+          lang={lesson.lang}
           showHindiHint={showHindiHint}
         />
       )
@@ -604,6 +617,7 @@ function ExerciseView({
           exercise={exercise}
           onResult={onResult}
           onSkip={onSkip}
+          lang={lesson.lang}
           showHindiHint={showHindiHint}
         />
       )

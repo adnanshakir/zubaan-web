@@ -11,6 +11,7 @@ interface TypeGapExerciseProps {
   disabled?: boolean
   checked?: boolean
   onEnter?: () => void
+  lang?: string
   showHindiHint?: boolean
 }
 
@@ -20,6 +21,7 @@ export function TypeGapExercise({
   onChange,
   disabled = false,
   onEnter,
+  lang = "hi",
   showHindiHint = true,
 }: TypeGapExerciseProps) {
   const inputRef = useRef<HTMLInputElement>(null)
@@ -59,8 +61,8 @@ export function TypeGapExercise({
           {parts.slice(1).join("___")}
         </p>
         {showHindiHint ? (
-          <p className="mt-2 text-sm text-muted-foreground" lang="hi">
-            {exercise.hi}
+          <p className="mt-2 text-sm text-muted-foreground" lang={lang}>
+            {exercise.native}
           </p>
         ) : null}
       </div>

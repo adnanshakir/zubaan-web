@@ -27,7 +27,7 @@ export interface RetryPlan {
 
 export interface ColumnPair {
   en: string
-  hi: string
+  native: string
 }
 
 export function shuffle<T>(items: readonly T[], random = Math.random): T[] {
